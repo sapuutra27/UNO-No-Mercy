@@ -15,9 +15,11 @@ Klien kirim (JSON):
 Server kirim:
 - joined {code,pid,token}
 - room {code,host,started,members[{pid,name,online}]}
-- state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,winner,round,gain,matchWinner,unoPid},events[]}
+- state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,winner,round,gain,matchWinner,unoPid,turnMs,turnLeft,turnSeq},events[]}
 - error {msg}
 
-Event baru: uno {pid}, uno_catch {pid,by,n}, win {pid,gain}.
+Event baru: uno {pid}, uno_catch {pid,by,n}, win {pid,gain}, timeout {pid}.
+
+Timer giliran: tiap giliran punya batas 20 detik (turnMs). turnLeft adalah sisa waktu dalam ms saat state dikirim, turnSeq naik setiap timer diulang (giliran pindah atau setelah menarik kartu). Jika waktu habis, server otomatis menarik kartu untuk pemain itu. Kalau kartu hasil tarikan bisa dimainkan tapi pemain tidak memainkannya, giliran dilewati dan kartu tetap di tangan. Klien lama yang tidak membaca field ini tetap bisa main.
 
 Skor: pemenang ronde mendapat poin dari kartu sisa lawan (angka sesuai nilainya, kartu aksi berwarna 20, kartu wild 50) ditambah 250 untuk tiap lawan yang gugur. Pertandingan selesai saat ada yang mencapai 1000 poin. Host memulai ronde berikutnya dengan start, skor terbawa sampai pertandingan selesai.

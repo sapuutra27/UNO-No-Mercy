@@ -58,6 +58,7 @@
 - 🔥 **Stacking:** draw cards can be answered with another draw card of the same or higher value (+2, +4, +6, +10).
 - 📥 **Draw until you can play:** when you have no playable card, you keep drawing until you get one, then you may play it or pass.
 - 💀 **Mercy:** a player holding 25 or more cards is eliminated and their cards return to the deck.
+- ⏱️ **Turn timer:** every turn has 20 seconds. When the bar runs out the game draws for that player automatically, bots included. If the drawn card is playable but not played, the turn is skipped.
 - 🏆 **Win:** be the first to empty your hand, or be the last player standing.
 
 ---
