@@ -4,8 +4,9 @@ import '../net.dart';
 
 class HomeScreen extends StatefulWidget {
   final GameClient client;
+  final VoidCallback onBack;
 
-  const HomeScreen({super.key, required this.client});
+  const HomeScreen({super.key, required this.client, required this.onBack});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -66,6 +67,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = widget.client;
     final err = _hint ?? (c.error == null ? null : errorText(c.error!));
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        leading: BackButton(onPressed: widget.onBack),
+        title: const Text('Multiplayer'),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -105,7 +112,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Color(0xFFE53935),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'TEST ROOM',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 4,
+                      color: Colors.white54,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   TextField(
                     controller: _name,
                     maxLength: 16,

@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models.dart';
-import '../net.dart';
+import '../session.dart';
+import '../settings.dart';
 import '../widgets/uno_card.dart';
 
 class TableScreen extends StatefulWidget {
-  final GameClient client;
+  final GameSession client;
+  final AppSettings settings;
 
-  const TableScreen({super.key, required this.client});
+  const TableScreen({super.key, required this.client, required this.settings});
 
   @override
   State<TableScreen> createState() => _TableScreenState();
@@ -163,6 +165,7 @@ class _TableScreenState extends State<TableScreen> {
 
   Widget _center(GameView g, bool myTurn) {
     final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
+    final sc = widget.settings.cardScale;
     return Center(
       child: SingleChildScrollView(
         child: Column(
@@ -192,7 +195,7 @@ class _TableScreenState extends State<TableScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const UnoCardView(faceDown: true, width: 78),
+                      UnoCardView(faceDown: true, width: 78 * sc),
                       const SizedBox(height: 6),
                       Text(
                         '${g.drawCount}',
@@ -205,15 +208,17 @@ class _TableScreenState extends State<TableScreen> {
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: colorOf(g.color),
-                        blurRadius: 26,
-                        spreadRadius: 4,
-                      ),
-                    ],
+                    boxShadow: widget.settings.glow
+                        ? [
+                            BoxShadow(
+                              color: colorOf(g.color),
+                              blurRadius: 26,
+                              spreadRadius: 4,
+                            ),
+                          ]
+                        : null,
                   ),
-                  child: UnoCardView(card: g.top, width: 96),
+                  child: UnoCardView(card: g.top, width: 96 * sc),
                 ),
               ],
             ),
@@ -252,6 +257,12 @@ class _TableScreenState extends State<TableScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
+          if (c.isLocal)
+            IconButton(
+              tooltip: 'Keluar',
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.logout, size: 20),
+            ),
           Expanded(
             child: Text(
               text,
@@ -275,9 +286,11 @@ class _TableScreenState extends State<TableScreen> {
   }
 
   Widget _hand(GameView g, bool myTurn) {
-    final hand = [...g.hand]..sort(_cmp);
+    final hand = [...g.hand];
+    if (widget.settings.autoSort) hand.sort(_cmp);
+    final w = 72 * widget.settings.cardScale;
     return SizedBox(
-      height: 134,
+      height: w * 1.5 + 26,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -291,7 +304,7 @@ class _TableScreenState extends State<TableScreen> {
               onTap: () => _tapCard(card),
               child: Opacity(
                 opacity: (myTurn && !ok) ? 0.45 : 1,
-                child: UnoCardView(card: card, width: 72),
+                child: UnoCardView(card: card, width: w),
               ),
             ),
           );
@@ -316,11 +329,14 @@ class _TableScreenState extends State<TableScreen> {
               ),
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: c.showBackToLobby,
-                child: const Text('Kembali ke lobi'),
+                onPressed: c.playAgain,
+                child: Text(c.isLocal ? 'Main lagi' : 'Kembali ke lobi'),
               ),
               const SizedBox(height: 8),
-              TextButton(onPressed: c.leave, child: const Text('Keluar')),
+              TextButton(
+                onPressed: c.leave,
+                child: Text(c.isLocal ? 'Menu utama' : 'Keluar'),
+              ),
             ],
           ),
         ),
