@@ -5,8 +5,9 @@ import '../net.dart';
 
 class LobbyScreen extends StatelessWidget {
   final GameClient client;
+  final List<String>? hostAddresses;
 
-  const LobbyScreen({super.key, required this.client});
+  const LobbyScreen({super.key, required this.client, this.hostAddresses});
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +15,7 @@ class LobbyScreen extends StatelessWidget {
     final r = c.room!;
     final isHost = r.host == c.pid;
     final online = r.members.where((m) => m.online).length;
+    final addrs = hostAddresses;
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -63,6 +65,66 @@ class LobbyScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: Colors.white54),
               ),
+              if (addrs != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1D1F26),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'ALAMAT SERVER UNTUK TEMAN',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 2,
+                          color: Colors.white54,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      if (addrs.isEmpty)
+                        const Text(
+                          'Tidak ada WiFi/hotspot terdeteksi. Sambungkan WiFi atau nyalakan hotspot.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.orangeAccent),
+                        )
+                      else
+                        for (final a in addrs)
+                          InkWell(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: a));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Alamat disalin')),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                a,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Ketuk untuk menyalin. Teman isi alamat ini dan kode room di Multiplayer.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11, color: Colors.white54),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               Text(
                 'Pemain (${r.members.length}/6)',

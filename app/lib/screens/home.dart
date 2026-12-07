@@ -5,8 +5,14 @@ import '../net.dart';
 class HomeScreen extends StatefulWidget {
   final GameClient client;
   final VoidCallback onBack;
+  final Future<String?> Function(String name) onHost;
 
-  const HomeScreen({super.key, required this.client, required this.onBack});
+  const HomeScreen({
+    super.key,
+    required this.client,
+    required this.onBack,
+    required this.onHost,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -19,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
       TextEditingController(text: widget.client.serverUrl);
   final TextEditingController _code = TextEditingController();
   String? _hint;
+  bool _hosting = false;
 
   @override
   void dispose() {
@@ -26,6 +33,24 @@ class _HomeScreenState extends State<HomeScreen> {
     _server.dispose();
     _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _host() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _hint = 'Isi nama dulu.');
+      return;
+    }
+    setState(() {
+      _hint = null;
+      _hosting = true;
+    });
+    final err = await widget.onHost(name);
+    if (!mounted) return;
+    setState(() {
+      _hosting = false;
+      _hint = err;
+    });
   }
 
   Future<void> _go(bool create) async {
@@ -132,18 +157,44 @@ class _HomeScreenState extends State<HomeScreen> {
                       counterText: '',
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: (c.connecting || _hosting) ? null : _host,
+                    icon: const Icon(Icons.wifi_tethering),
+                    label: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Host Game (WiFi / Hotspot)'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'HP ini jadi server. Teman satu WiFi atau hotspot gabung lewat alamat yang tampil di lobi.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: Colors.white54),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'ATAU GABUNG / BUAT DI SERVER',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 2,
+                      color: Colors.white54,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _server,
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
-                      labelText: 'Alamat server (wss://...)',
+                      labelText: 'Alamat server (IP host atau wss://...)',
+                      helperText: 'Contoh: 192.168.43.1:8080',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
-                    onPressed: c.connecting ? null : () => _go(true),
+                    onPressed: (c.connecting || _hosting) ? null : () => _go(true),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('Buat Room'),
@@ -164,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(
-                    onPressed: c.connecting ? null : () => _go(false),
+                    onPressed: (c.connecting || _hosting) ? null : () => _go(false),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 12),
                       child: Text('Gabung'),
