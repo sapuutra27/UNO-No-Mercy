@@ -155,7 +155,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (c.connecting)
-                    const Center(child: CircularProgressIndicator()),
+                    const Column(
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 10),
+                        Text(
+                          'Menghubungkan... server gratis bisa butuh 30-60 detik untuk bangun.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.white60),
+                        ),
+                      ],
+                    ),
                   if (err != null)
                     Text(
                       err,
