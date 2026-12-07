@@ -36,12 +36,14 @@ class UnoCardView extends StatelessWidget {
   final UnoCard? card;
   final double width;
   final bool faceDown;
+  final bool showIndex;
 
   const UnoCardView({
     super.key,
     this.card,
     this.width = 64,
     this.faceDown = false,
+    this.showIndex = false,
   });
 
   @override
@@ -99,18 +101,68 @@ class UnoCardView extends StatelessWidget {
         borderRadius: radius,
         border: Border.all(color: Colors.white, width: 3),
       ),
-      alignment: Alignment.center,
-      child: wild
-          ? Container(
-              padding: EdgeInsets.all(width * 0.1),
-              decoration: const BoxDecoration(
-                color: Color(0xE6000000),
-                shape: BoxShape.circle,
-              ),
-              child: _face(c, width, Colors.white),
-            )
-          : _face(c, width, fg),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: wild
+                ? Container(
+                    padding: EdgeInsets.all(width * 0.1),
+                    decoration: const BoxDecoration(
+                      color: Color(0xE6000000),
+                      shape: BoxShape.circle,
+                    ),
+                    child: _face(c, width, Colors.white),
+                  )
+                : _face(c, width, fg),
+          ),
+          if (showIndex)
+            Positioned(
+              left: width * 0.08,
+              top: width * 0.04,
+              child: _corner(c, width, wild ? Colors.white : fg),
+            ),
+        ],
+      ),
     );
+  }
+
+  Widget _corner(UnoCard c, double w, Color fg) {
+    final s = w * 0.2;
+    final shadows = c.isWild
+        ? const [Shadow(color: Colors.black, blurRadius: 3)]
+        : null;
+    final t = TextStyle(
+      color: fg,
+      fontSize: s,
+      fontWeight: FontWeight.w900,
+      height: 1,
+      shadows: shadows,
+    );
+    switch (c.type) {
+      case 'num':
+        return Text('${c.value}', style: t);
+      case 'draw2':
+        return Text('+2', style: t);
+      case 'draw4':
+        return Text('+4', style: t);
+      case 'wdraw6':
+        return Text('+6', style: t);
+      case 'wdraw10':
+        return Text('+10', style: t);
+      case 'skip':
+      case 'skipall':
+        return Icon(Icons.block, color: fg, size: s, shadows: shadows);
+      case 'reverse':
+      case 'wrev4':
+        return Icon(Icons.swap_horiz, color: fg, size: s, shadows: shadows);
+      case 'discardall':
+        return Icon(Icons.delete_sweep, color: fg, size: s, shadows: shadows);
+      case 'roulette':
+        return Icon(Icons.casino, color: fg, size: s, shadows: shadows);
+      default:
+        return Text('?', style: t);
+    }
   }
 
   Widget _face(UnoCard c, double w, Color fg) {
