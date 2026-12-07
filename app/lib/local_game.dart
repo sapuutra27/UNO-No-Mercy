@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'bot.dart';
+import 'bot_names.dart';
 import 'engine.dart';
 import 'models.dart';
 import 'net.dart' show errorText;
@@ -12,14 +13,7 @@ import 'settings.dart';
 
 class LocalGame extends GameSession {
   static const String humanId = 'me';
-  static const List<String> botNames = [
-    'Rex',
-    'Luna',
-    'Kai',
-    'Mira',
-    'Zed',
-    'Nia',
-  ];
+  static const int maxBots = 5;
 
   final AppSettings settings;
   final String playerName;
@@ -42,13 +36,14 @@ class LocalGame extends GameSession {
     required this.playerName,
     required int bots,
     required this.onExit,
-  }) : botCount = bots.clamp(1, botNames.length) {
+  }) : botCount = bots.clamp(1, maxBots) {
     _ids.add(humanId);
     _names[humanId] = playerName;
+    final names = pickBotNames(_rng, botCount);
     for (var i = 0; i < botCount; i++) {
       final id = 'bot${i + 1}';
       _ids.add(id);
-      _names[id] = 'Bot ${botNames[i]}';
+      _names[id] = names[i];
     }
   }
 
