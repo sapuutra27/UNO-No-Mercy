@@ -107,7 +107,7 @@ class GameClient extends ChangeNotifier {
     notifyListeners();
     try {
       final ch = WebSocketChannel.connect(Uri.parse(serverUrl.trim()));
-      await ch.ready.timeout(const Duration(seconds: 15));
+      await ch.ready.timeout(const Duration(seconds: 60));
       _channel = ch;
       _sub = ch.stream.listen(
         _onData,
