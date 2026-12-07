@@ -2,60 +2,85 @@ import 'dart:math';
 import 'dart:ui';
 
 class SeatSlot {
-  final Offset center;
+  final Offset edge;
   final double angle;
   final double length;
   final double cardWidth;
-  final Offset chip;
-  final double chipWidth;
 
   const SeatSlot({
-    required this.center,
+    required this.edge,
     required this.angle,
     required this.length,
     required this.cardWidth,
-    required this.chip,
-    required this.chipWidth,
   });
+
+  double get cardHeight => cardWidth * 1.5;
+
+  double get rowOffset => cardHeight * 0.42;
+
+  Offset get inward => Offset(-sin(angle), cos(angle));
+
+  Offset get center => edge + inward * (cardHeight / 2);
+
+  double get cardAngle {
+    final a = angle + pi;
+    return atan2(sin(a), cos(a));
+  }
 
   bool get topFirst => sin(angle) > 0.5;
 
+  int rows(int count) => count > 7 ? 2 : 1;
+
+  int perRow(int count) => max(1, (count / rows(count)).ceil());
+
   double stride(int count) {
-    if (count <= 1) return 0;
-    return max(0.0, min(cardWidth * 0.4, (length - cardWidth) / (count - 1)));
+    final per = perRow(count);
+    if (per <= 1) return 0;
+    return max(0.0, min(cardWidth * 0.34, (length - cardWidth) / (per - 1)));
   }
 
+  double depth(int count) => cardHeight + (rows(count) - 1) * rowOffset;
+
   Offset cardCenter(int index, int count) {
-    final o = (index - (count - 1) / 2) * stride(count);
-    return Offset(center.dx + cos(angle) * o, center.dy + sin(angle) * o);
+    if (count <= 0) return center;
+    final per = perRow(count);
+    final i = index.clamp(0, count - 1).toInt();
+    final row = i ~/ per;
+    final k = i % per;
+    final rc = min(per, count - row * per);
+    final o = (k - (rc - 1) / 2) * stride(count);
+    final dir = Offset(cos(angle), sin(angle));
+    return center + dir * o + inward * (row * rowOffset);
   }
+
+  Offset chipAt(int count) => edge + inward * (depth(max(1, count)) / 2);
 }
 
 class SeatLayout {
-  static const double chipH = 44;
-  static const double gap = 6;
-  static const double pad = 8;
+  static const double pad = 4;
   static const double maxFan = 230;
 
-  static double visible(double cardW) => cardW * 0.75;
+  static double sideDepth(double cardW) {
+    final ch = cardW * 1.5;
+    return pad + ch + ch * 0.42;
+  }
 
-  static double topZone(double cardW) => visible(cardW) + gap + chipH + 12;
+  static double topZone(double cardW) => sideDepth(cardW) + 8;
 
   static List<SeatSlot> compute(
     double w,
     double h,
     int n,
     double cardW,
-    double sideChipW,
   ) {
     if (n <= 0) return const [];
-    final vis = visible(cardW);
     final hasTop = n.isOdd;
     final sides = n - (hasTop ? 1 : 0);
     final left = sides ~/ 2;
     final right = sides - left;
 
-    final topLen = min(maxFan, max(cardW * 2, w - 2 * (sideChipW + 16)));
+    final topLen =
+        min(maxFan, max(cardW * 2, w - 2 * (sideDepth(cardW) + 16)));
     final out = <SeatSlot>[];
 
     List<SeatSlot> side(int count, bool isLeft) {
@@ -65,21 +90,13 @@ class SeatLayout {
       final bottom = h - pad;
       final zoneH = (bottom - top) / count;
       for (var j = 0; j < count; j++) {
-        final len = min(maxFan, max(cardW * 1.6, zoneH - chipH - gap - pad));
-        final groupH = chipH + gap + len;
-        final zoneTop = top + j * zoneH;
-        final gTop = zoneTop + (zoneH - groupH) / 2;
-        final chipY = gTop + chipH / 2;
-        final fanY = gTop + chipH + gap + len / 2;
-        final x = isLeft ? 0.0 : w;
-        final cx = isLeft ? sideChipW / 2 + 4 : w - sideChipW / 2 - 4;
+        final len = min(maxFan, max(cardW * 1.6, zoneH - 8));
+        final fanY = top + j * zoneH + zoneH / 2;
         res.add(SeatSlot(
-          center: Offset(x, fanY),
+          edge: Offset(isLeft ? pad : w - pad, fanY),
           angle: isLeft ? -pi / 2 : pi / 2,
           length: len,
           cardWidth: cardW,
-          chip: Offset(cx, chipY),
-          chipWidth: sideChipW,
         ));
       }
       return res;
@@ -90,12 +107,10 @@ class SeatLayout {
     out.addAll(leftSlots.reversed);
     if (hasTop) {
       out.add(SeatSlot(
-        center: Offset(w / 2, 0),
+        edge: Offset(w / 2, pad),
         angle: 0,
         length: topLen,
         cardWidth: cardW,
-        chip: Offset(w / 2, vis + gap + chipH / 2),
-        chipWidth: 100,
       ));
     }
     out.addAll(rightSlots);
