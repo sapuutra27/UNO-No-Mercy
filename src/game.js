@@ -1,0 +1,330 @@
+const COLORS = ['R', 'Y', 'G', 'B'];
+const MERCY_LIMIT = 25;
+const HAND_SIZE = 7;
+const DRAW_VALUE = { draw2: 2, draw4: 4, wrev4: 4, wdraw6: 6, wdraw10: 10 };
+
+const DECK_CONFIG = {
+  numberCopies: 2,
+  perColor: { skip: 3, skipall: 2, reverse: 3, draw2: 3, draw4: 2, discardall: 3 },
+  wild: { wrev4: 8, wdraw6: 4, wdraw10: 4, roulette: 8 }
+};
+
+function buildDeck() {
+  const deck = [];
+  let id = 0;
+  for (const color of COLORS) {
+    for (let v = 0; v <= 9; v++) {
+      for (let i = 0; i < DECK_CONFIG.numberCopies; i++) {
+        deck.push({ id: id++, color, type: 'num', value: v });
+      }
+    }
+    for (const type of Object.keys(DECK_CONFIG.perColor)) {
+      for (let i = 0; i < DECK_CONFIG.perColor[type]; i++) {
+        deck.push({ id: id++, color, type, value: -1 });
+      }
+    }
+  }
+  for (const type of Object.keys(DECK_CONFIG.wild)) {
+    for (let i = 0; i < DECK_CONFIG.wild[type]; i++) {
+      deck.push({ id: id++, color: 'W', type, value: -1 });
+    }
+  }
+  return deck;
+}
+
+function shuffle(arr, rng) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const t = arr[i];
+    arr[i] = arr[j];
+    arr[j] = t;
+  }
+  return arr;
+}
+
+function topCard(s) {
+  return s.discard[s.discard.length - 1];
+}
+
+function ensureDraw(s) {
+  if (s.draw.length > 0) return;
+  if (s.discard.length <= 1) return;
+  const top = s.discard.pop();
+  s.draw = shuffle(s.discard, s.rng);
+  s.discard = [top];
+}
+
+function drawCards(s, player, n) {
+  for (let i = 0; i < n; i++) {
+    ensureDraw(s);
+    if (s.draw.length === 0) break;
+    player.hand.push(s.draw.pop());
+  }
+}
+
+function activePlayers(s) {
+  return s.players.filter((p) => !p.out);
+}
+
+function nextIndex(s, from, steps) {
+  let idx = from;
+  const n = s.players.length;
+  for (let k = 0; k < steps; k++) {
+    do {
+      idx = (idx + s.dir + n) % n;
+    } while (s.players[idx].out);
+  }
+  return idx;
+}
+
+function advance(s, steps) {
+  s.turn = nextIndex(s, s.turn, steps);
+  s.drewThisTurn = false;
+}
+
+function checkMercy(s) {
+  for (const p of s.players) {
+    if (!p.out && p.hand.length >= MERCY_LIMIT) {
+      p.out = true;
+      s.draw.unshift(...p.hand);
+      p.hand = [];
+      s.events.push({ t: 'mercy', pid: p.id });
+    }
+  }
+  const alive = activePlayers(s);
+  if (alive.length === 1 && s.winner === null) {
+    s.winner = alive[0].id;
+    s.events.push({ t: 'win', pid: s.winner });
+  }
+  if (s.players[s.turn].out && s.winner === null) {
+    s.turn = nextIndex(s, s.turn, 1);
+    s.drewThisTurn = false;
+  }
+}
+
+function canPlay(s, card) {
+  if (s.pending > 0) {
+    const v = DRAW_VALUE[card.type];
+    return v !== undefined && v >= s.pendingMin;
+  }
+  if (card.color === 'W') return true;
+  if (card.color === s.color) return true;
+  const top = topCard(s);
+  if (card.type === 'num') return top.type === 'num' && top.value === card.value;
+  return top.type === card.type;
+}
+
+function createGame(playerIds, rng = Math.random) {
+  const s = {
+    rng,
+    players: playerIds.map((id) => ({ id, hand: [], out: false })),
+    draw: shuffle(buildDeck(), rng),
+    discard: [],
+    turn: 0,
+    dir: 1,
+    color: null,
+    pending: 0,
+    pendingMin: 0,
+    drewThisTurn: false,
+    winner: null,
+    events: []
+  };
+  for (let i = 0; i < HAND_SIZE; i++) {
+    for (const p of s.players) drawCards(s, p, 1);
+  }
+  let first = s.draw.pop();
+  while (first.type !== 'num') {
+    s.draw.unshift(first);
+    first = s.draw.pop();
+  }
+  s.discard.push(first);
+  s.color = first.color;
+  return s;
+}
+
+function rotateHands(s) {
+  const order = [];
+  let idx = s.turn;
+  do {
+    order.push(idx);
+    idx = nextIndex(s, idx, 1);
+  } while (idx !== s.turn);
+  const hands = order.map((i) => s.players[i].hand);
+  for (let k = 0; k < order.length; k++) {
+    s.players[order[(k + 1) % order.length]].hand = hands[k];
+  }
+}
+
+function applyDraw(s, card) {
+  s.pending += DRAW_VALUE[card.type];
+  s.pendingMin = DRAW_VALUE[card.type];
+}
+
+function play(s, pid, cardId, opts = {}) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const me = s.players[s.turn];
+  if (me.id !== pid) return { error: 'not_your_turn' };
+  const pos = me.hand.findIndex((c) => c.id === cardId);
+  if (pos < 0) return { error: 'no_such_card' };
+  const card = me.hand[pos];
+  if (!canPlay(s, card)) return { error: 'illegal_card' };
+  if (card.color === 'W' && !COLORS.includes(opts.color)) return { error: 'color_required' };
+  let target = null;
+  if (card.type === 'num' && card.value === 7) {
+    target = s.players.find((p) => p.id === opts.target && !p.out && p.id !== pid);
+    if (!target && activePlayers(s).length > 1) return { error: 'target_required' };
+  }
+
+  me.hand.splice(pos, 1);
+  s.discard.push(card);
+  s.color = card.color === 'W' ? opts.color : card.color;
+  s.events.push({ t: 'play', pid, card: card.id });
+
+  const alive = activePlayers(s).length;
+  let steps = 1;
+
+  switch (card.type) {
+    case 'num':
+      if (card.value === 0) rotateHands(s);
+      if (card.value === 7 && target) {
+        const tmp = me.hand;
+        me.hand = target.hand;
+        target.hand = tmp;
+      }
+      break;
+    case 'skip':
+      steps = 2;
+      break;
+    case 'skipall':
+      steps = 0;
+      break;
+    case 'reverse':
+      s.dir = -s.dir;
+      if (alive === 2) steps = 2;
+      break;
+    case 'draw2':
+    case 'draw4':
+    case 'wdraw6':
+    case 'wdraw10':
+      applyDraw(s, card);
+      break;
+    case 'wrev4':
+      s.dir = -s.dir;
+      applyDraw(s, card);
+      break;
+    case 'discardall': {
+      const keep = [];
+      for (const c of me.hand) {
+        if (c.color === card.color) s.discard.splice(s.discard.length - 1, 0, c);
+        else keep.push(c);
+      }
+      me.hand = keep;
+      break;
+    }
+    case 'roulette': {
+      const victim = s.players[nextIndex(s, s.turn, 1)];
+      let guard = 0;
+      while (guard++ < 500) {
+        ensureDraw(s);
+        if (s.draw.length === 0) break;
+        const c = s.draw.pop();
+        victim.hand.push(c);
+        if (c.color === s.color) break;
+      }
+      steps = 2;
+      break;
+    }
+  }
+
+  if (me.hand.length === 0 && !me.out) {
+    s.winner = me.id;
+    s.events.push({ t: 'win', pid: me.id });
+    return { ok: true };
+  }
+
+  checkMercy(s);
+  if (s.winner !== null) return { ok: true };
+  advance(s, steps);
+  return { ok: true };
+}
+
+function draw(s, pid) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const me = s.players[s.turn];
+  if (me.id !== pid) return { error: 'not_your_turn' };
+  if (s.drewThisTurn) return { error: 'already_drew' };
+
+  if (s.pending > 0) {
+    drawCards(s, me, s.pending);
+    s.events.push({ t: 'penalty', pid, n: s.pending });
+    s.pending = 0;
+    s.pendingMin = 0;
+    checkMercy(s);
+    if (s.winner !== null) return { ok: true };
+    advance(s, 1);
+    return { ok: true };
+  }
+
+  let found = false;
+  let guard = 0;
+  while (guard++ < 500) {
+    ensureDraw(s);
+    if (s.draw.length === 0) break;
+    const c = s.draw.pop();
+    me.hand.push(c);
+    if (canPlay(s, c)) {
+      found = true;
+      break;
+    }
+  }
+  s.events.push({ t: 'draw', pid });
+  checkMercy(s);
+  if (s.winner !== null) return { ok: true };
+  if (me.out || !found) {
+    advance(s, 1);
+    return { ok: true };
+  }
+  s.drewThisTurn = true;
+  return { ok: true };
+}
+
+function pass(s, pid) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const me = s.players[s.turn];
+  if (me.id !== pid) return { error: 'not_your_turn' };
+  if (!s.drewThisTurn) return { error: 'draw_first' };
+  advance(s, 1);
+  return { ok: true };
+}
+
+function viewFor(s, pid) {
+  const me = s.players.find((p) => p.id === pid);
+  const mine = me ? me.hand : [];
+  const myTurn = s.winner === null && s.players[s.turn].id === pid;
+  return {
+    players: s.players.map((p) => ({ pid: p.id, count: p.hand.length, out: p.out })),
+    hand: mine,
+    playable: myTurn ? mine.filter((c) => canPlay(s, c)).map((c) => c.id) : [],
+    top: topCard(s),
+    color: s.color,
+    turn: s.players[s.turn].id,
+    dir: s.dir,
+    pending: s.pending,
+    drawCount: s.draw.length,
+    drewThisTurn: s.drewThisTurn,
+    winner: s.winner
+  };
+}
+
+module.exports = {
+  COLORS,
+  MERCY_LIMIT,
+  buildDeck,
+  createGame,
+  canPlay,
+  play,
+  draw,
+  pass,
+  viewFor
+};
+      
