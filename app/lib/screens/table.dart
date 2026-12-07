@@ -63,6 +63,69 @@ class _Notice {
   const _Notice(this.id, this.text);
 }
 
+class _TurnBar extends StatefulWidget {
+  final int leftMs;
+  final int totalMs;
+  final bool mine;
+
+  const _TurnBar({
+    super.key,
+    required this.leftMs,
+    required this.totalMs,
+    required this.mine,
+  });
+
+  @override
+  State<_TurnBar> createState() => _TurnBarState();
+}
+
+class _TurnBarState extends State<_TurnBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    final left = widget.leftMs.clamp(0, max(1, widget.totalMs)).toInt();
+    _c = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: max(1, left)),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = max(1, widget.totalMs);
+    final start = widget.leftMs.clamp(0, total) / total;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final frac = (start * (1 - _c.value)).clamp(0.0, 1.0).toDouble();
+        final low = widget.mine && frac < 0.3;
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            value: frac,
+            minHeight: 6,
+            backgroundColor: Colors.white12,
+            valueColor: AlwaysStoppedAnimation<Color>(
+              low
+                  ? Colors.redAccent
+                  : (widget.mine ? Colors.amber : Colors.white54),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _Measure {
   final Offset center;
   final double width;
@@ -118,32 +181,39 @@ class _TableScreenState extends State<TableScreen> {
 
   Widget _noticeView(double w) {
     final items =
-        _notices.length > 2 ? _notices.sublist(_notices.length - 2) : _notices;
-    return SizedBox(
-      width: w - 32,
-      height: 40,
-      child: Column(
-        children: [
-          for (final n in items)
-            TweenAnimationBuilder<double>(
-              key: ValueKey('n_${n.id}'),
-              tween: Tween<double>(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 220),
-              builder: (context, v, child) =>
-                  Opacity(opacity: v, child: child),
-              child: Text(
-                n.text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white70,
+        _notices.length > 3 ? _notices.sublist(_notices.length - 3) : _notices;
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        width: w - 32,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final n in items)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('n_${n.id}'),
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 220),
+                builder: (context, v, child) =>
+                    Opacity(opacity: v, child: child),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    n.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white70,
+                    ),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -357,11 +427,14 @@ class _TableScreenState extends State<TableScreen> {
     return [...g.seats.skip(i + 1), ...g.seats.take(i)];
   }
 
-  Widget _chip(Seat s, bool active) {
+  Widget _chip(Seat s, bool active, double width) {
     final c = widget.client;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      width: width,
+      height: SeatLayout.chipH,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
         borderRadius: BorderRadius.circular(12),
@@ -373,27 +446,31 @@ class _TableScreenState extends State<TableScreen> {
             ? const [BoxShadow(color: Color(0x73FFC107), blurRadius: 12)]
             : null,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            c.nameOf(s.pid),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-              color: s.out ? Colors.white38 : Colors.white,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              c.nameOf(s.pid),
+              maxLines: 1,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: s.out ? Colors.white38 : Colors.white,
+              ),
             ),
-          ),
-          Text(
-            s.out ? 'GUGUR' : '${s.count} kartu',
-            style: TextStyle(
-              fontSize: 11,
-              color: (!s.out && s.count >= 20)
-                  ? Colors.redAccent
-                  : Colors.white70,
+            Text(
+              s.out ? 'GUGUR' : '${s.count} kartu',
+              style: TextStyle(
+                fontSize: 11,
+                color: (!s.out && s.count >= 20)
+                    ? Colors.redAccent
+                    : Colors.white70,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -448,81 +525,70 @@ class _TableScreenState extends State<TableScreen> {
   }
 
   Widget _centerBlock(
-      GameView g, bool myTurn, double csc, double cy, double w) {
+      GameView g, bool myTurn, double csc, double top, double rowH, double w) {
     final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
-    final r = max(144 * csc, 117 * csc + 24);
-    final t = r + 86;
     return Positioned(
       left: 0,
       right: 0,
-      top: cy - 170,
-      height: 340,
-      child: Stack(
+      top: top,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          SizedBox(
+            height: rowH,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: canDraw ? widget.client.draw : null,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          UnoCardView(
-                              key: _pileKey, faceDown: true, width: 78 * csc),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${g.drawCount}',
-                            style: const TextStyle(color: Colors.white60),
-                          ),
-                        ],
+                GestureDetector(
+                  onTap: canDraw ? widget.client.draw : null,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      UnoCardView(
+                          key: _pileKey, faceDown: true, width: 78 * csc),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${g.drawCount}',
+                        style: const TextStyle(color: Colors.white60),
                       ),
-                    ),
-                    SizedBox(width: 24 * csc),
-                    _discardStack(g, csc),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
-                        size: 20),
-                    const SizedBox(width: 6),
-                    Text('Warna: ${colorName(g.color)}'),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _noticeView(w),
+                SizedBox(width: 24 * csc),
+                _discardStack(g, csc),
               ],
             ),
           ),
+          const SizedBox(height: 26),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
+                  size: 20),
+              const SizedBox(width: 6),
+              Text('Warna: ${colorName(g.color)}'),
+            ],
+          ),
           if (g.pending > 0)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 170 - t / 2 - 46,
-              child: Center(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFB71C1C),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    'Tumpukan +${g.pending}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 18,
-                    ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB71C1C),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Tumpukan +${g.pending}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
                   ),
                 ),
               ),
             ),
+          _noticeView(w),
         ],
       ),
     );
@@ -531,23 +597,13 @@ class _TableScreenState extends State<TableScreen> {
   List<Widget> _scene(GameView g, bool myTurn, double w, double h) {
     final sc = widget.settings.cardScale;
     final base = 72 * sc;
-    const statusH = 52.0;
+    const statusH = 66.0;
     const raise = 12.0;
     final reserve = base * 1.5 * 1.42 + raise + 6;
     final tableH = max(240.0, h - reserve - statusH);
     final csc = min(sc, (w - 160) / 198).clamp(0.55, 1.3).toDouble();
-    final cy = tableH * 0.66;
     final tw = 198 * csc;
-    final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, cy - 55);
-    _discApprox = Offset(w / 2 - tw / 2 + 150 * csc, cy - 43);
-    _discApproxW = 96 * csc;
-    final block = Rect.fromCenter(
-      center: Offset(w / 2, cy),
-      width: tw + 16,
-      height: 144 * csc + 84,
-    );
-    final others = _others(g);
-    final slots = SeatLayout.compute(w, tableH, others.length, block);
+    final rowH = max(144 * csc, 117 * csc + 24);
 
     final hand = [...g.hand];
     if (widget.settings.autoSort) hand.sort(_cmp);
@@ -561,7 +617,16 @@ class _TableScreenState extends State<TableScreen> {
     final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
     final handH = ch + (rows - 1) * ry + raise + 6;
 
-    final out = <Widget>[_centerBlock(g, myTurn, csc, cy, w)];
+    final blockTop = max(SeatLayout.topZone(cw), tableH * 0.30);
+    final rowC = blockTop + rowH / 2;
+    final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, rowC - 11);
+    _discApprox = Offset(w / 2 - tw / 2 + 150 * csc, rowC);
+    _discApproxW = 96 * csc;
+    final others = _others(g);
+    final sideChipW = ((w - tw) / 2 - 10).clamp(64.0, 90.0).toDouble();
+    final slots = SeatLayout.compute(w, tableH, others.length, cw, sideChipW);
+
+    final out = <Widget>[_centerBlock(g, myTurn, csc, blockTop, rowH, w)];
     final seenNow = <String>{};
     var fresh = 0;
     Duration delayFor(String key) {
@@ -604,7 +669,7 @@ class _TableScreenState extends State<TableScreen> {
         top: slots[i].chip.dy,
         child: FractionalTranslation(
           translation: const Offset(-0.5, -0.5),
-          child: _chip(s, active),
+          child: _chip(s, active, slots[i].chipWidth),
         ),
       ));
     }
@@ -657,17 +722,6 @@ class _TableScreenState extends State<TableScreen> {
       ));
     }
 
-    final mine = g.seats.where((s) => s.pid == widget.client.pid).toList();
-    out.add(Positioned(
-      left: 12,
-      top: 6,
-      child: Text(
-        mine.isEmpty
-            ? 'Ronde ${g.round}'
-            : 'Ronde ${g.round}  ·  Skor ${mine.first.score}/$targetScore',
-        style: const TextStyle(fontSize: 11, color: Colors.white54),
-      ),
-    ));
     out.add(Positioned(
       left: 0,
       right: 0,
@@ -687,6 +741,8 @@ class _TableScreenState extends State<TableScreen> {
     final amOut = mine.isNotEmpty && mine.first.out;
     final unoMine = !over && g.unoPid != null && g.unoPid == c.pid;
     final canCatch = !over && !amOut && g.unoPid != null && g.unoPid != c.pid;
+    final score = mine.isEmpty ? 0 : mine.first.score;
+    final roundText = 'Ronde ${g.round}  ·  $score/$targetScore';
     String text;
     if (over) {
       text = 'Permainan selesai';
@@ -708,13 +764,47 @@ class _TableScreenState extends State<TableScreen> {
               icon: const Icon(Icons.logout, size: 20),
             ),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: myTurn && !over ? Colors.amber : Colors.white70,
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  roundText,
+                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                ),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: myTurn && !over ? Colors.amber : Colors.white70,
+                  ),
+                ),
+                if (!over && g.turnMs > 0) ...[
+                  const SizedBox(height: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 190),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.schedule,
+                          size: 14,
+                          color: myTurn ? Colors.amber : Colors.white54,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _TurnBar(
+                            key: ValueKey('turn_${g.turnSeq}'),
+                            leftMs: g.turnLeft,
+                            totalMs: g.turnMs,
+                            mine: myTurn,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           if (unoMine) ...[
