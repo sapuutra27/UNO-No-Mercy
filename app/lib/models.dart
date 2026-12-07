@@ -1,0 +1,120 @@
+class UnoCard {
+  final int id;
+  final String color;
+  final String type;
+  final int value;
+
+  const UnoCard({
+    required this.id,
+    required this.color,
+    required this.type,
+    required this.value,
+  });
+
+  factory UnoCard.fromJson(Map<String, dynamic> j) => UnoCard(
+        id: (j['id'] as num).toInt(),
+        color: j['color'] as String,
+        type: j['type'] as String,
+        value: (j['value'] as num).toInt(),
+      );
+
+  bool get isWild => color == 'W';
+  bool get isSeven => type == 'num' && value == 7;
+}
+
+class Seat {
+  final String pid;
+  final int count;
+  final bool out;
+
+  const Seat({required this.pid, required this.count, required this.out});
+
+  factory Seat.fromJson(Map<String, dynamic> j) => Seat(
+        pid: j['pid'] as String,
+        count: (j['count'] as num).toInt(),
+        out: j['out'] as bool,
+      );
+}
+
+class GameView {
+  final List<Seat> seats;
+  final List<UnoCard> hand;
+  final Set<int> playable;
+  final UnoCard top;
+  final String color;
+  final String turn;
+  final int dir;
+  final int pending;
+  final int drawCount;
+  final bool drewThisTurn;
+  final String? winner;
+
+  const GameView({
+    required this.seats,
+    required this.hand,
+    required this.playable,
+    required this.top,
+    required this.color,
+    required this.turn,
+    required this.dir,
+    required this.pending,
+    required this.drawCount,
+    required this.drewThisTurn,
+    required this.winner,
+  });
+
+  factory GameView.fromJson(Map<String, dynamic> j) => GameView(
+        seats: (j['players'] as List)
+            .map((e) => Seat.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        hand: (j['hand'] as List)
+            .map((e) => UnoCard.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        playable: (j['playable'] as List).map((e) => (e as num).toInt()).toSet(),
+        top: UnoCard.fromJson(j['top'] as Map<String, dynamic>),
+        color: j['color'] as String,
+        turn: j['turn'] as String,
+        dir: (j['dir'] as num).toInt(),
+        pending: (j['pending'] as num).toInt(),
+        drawCount: (j['drawCount'] as num).toInt(),
+        drewThisTurn: j['drewThisTurn'] as bool,
+        winner: j['winner'] as String?,
+      );
+}
+
+class Member {
+  final String pid;
+  final String name;
+  final bool online;
+
+  const Member({required this.pid, required this.name, required this.online});
+
+  factory Member.fromJson(Map<String, dynamic> j) => Member(
+        pid: j['pid'] as String,
+        name: j['name'] as String,
+        online: j['online'] as bool,
+      );
+}
+
+class RoomInfo {
+  final String code;
+  final String? host;
+  final bool started;
+  final List<Member> members;
+
+  const RoomInfo({
+    required this.code,
+    required this.host,
+    required this.started,
+    required this.members,
+  });
+
+  factory RoomInfo.fromJson(Map<String, dynamic> j) => RoomInfo(
+        code: j['code'] as String,
+        host: j['host'] as String?,
+        started: j['started'] as bool,
+        members: (j['members'] as List)
+            .map((e) => Member.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
