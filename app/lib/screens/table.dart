@@ -21,27 +21,258 @@ class TableScreen extends StatefulWidget {
   State<TableScreen> createState() => _TableScreenState();
 }
 
+class _HandPos {
+  final Offset center;
+  final double width;
+  const _HandPos(this.center, this.width);
+}
+
+class _SeatPos {
+  final SeatSlot slot;
+  final int count;
+  const _SeatPos(this.slot, this.count);
+}
+
+class _Flight {
+  final int id;
+  final UnoCard card;
+  final Offset from;
+  final Offset to;
+  final double fromWidth;
+  final double toWidth;
+  final double fromAngle;
+  final double toAngle;
+  final bool flip;
+
+  const _Flight({
+    required this.id,
+    required this.card,
+    required this.from,
+    required this.to,
+    required this.fromWidth,
+    required this.toWidth,
+    required this.fromAngle,
+    required this.toAngle,
+    required this.flip,
+  });
+}
+
+class _Notice {
+  final int id;
+  final String text;
+  const _Notice(this.id, this.text);
+}
+
+class _Measure {
+  final Offset center;
+  final double width;
+  const _Measure(this.center, this.width);
+}
+
 class _TableScreenState extends State<TableScreen> {
   static const String _order = 'RYGBW';
+  static const int _trailMax = 3;
   StreamSubscription<String>? _sub;
+
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _discKey = GlobalKey();
+  final GlobalKey _pileKey = GlobalKey();
+
+  final Map<int, _HandPos> _handPos = {};
+  final Map<String, _SeatPos> _seatPos = {};
+  final List<_Flight> _flights = [];
+  final List<UnoCard> _trail = [];
+  Set<String> _seen = {};
+  GameView? _prev;
+  UnoCard? _shown;
+  Offset? _pileC;
+  Offset _discApprox = Offset.zero;
+  double _discApproxW = 0;
+  final List<_Notice> _notices = [];
+  int _scheduled = 0;
+  int _seq = 0;
+  int _noticeSeq = 0;
 
   @override
   void initState() {
     super.initState();
-    _sub = widget.client.toasts.listen((text) {
-      if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(content: Text(text), duration: const Duration(seconds: 2)),
-      );
+    _prev = widget.client.state;
+    widget.client.addListener(_onState);
+    _sub = widget.client.toasts.listen(_pushNotice);
+  }
+
+  void _pushNotice(String text) {
+    if (!mounted) return;
+    final n = _Notice(_noticeSeq++, text);
+    setState(() {
+      _notices.add(n);
+      while (_notices.length > 4) {
+        _notices.removeAt(0);
+      }
     });
+    Future.delayed(const Duration(milliseconds: 2600), () {
+      if (!mounted) return;
+      setState(() => _notices.removeWhere((x) => x.id == n.id));
+    });
+  }
+
+  Widget _noticeView(double w) {
+    final items =
+        _notices.length > 2 ? _notices.sublist(_notices.length - 2) : _notices;
+    return SizedBox(
+      width: w - 32,
+      height: 40,
+      child: Column(
+        children: [
+          for (final n in items)
+            TweenAnimationBuilder<double>(
+              key: ValueKey('n_${n.id}'),
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 220),
+              builder: (context, v, child) =>
+                  Opacity(opacity: v, child: child),
+              child: Text(
+                n.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
   void dispose() {
+    widget.client.removeListener(_onState);
     _sub?.cancel();
     super.dispose();
+  }
+
+  double _angleOf(int id) => (((id * 7919) % 21) - 10) * pi / 180;
+
+  _Measure? _measure(GlobalKey key) {
+    final ro = key.currentContext?.findRenderObject();
+    final so = _stackKey.currentContext?.findRenderObject();
+    if (ro is! RenderBox || so is! RenderBox) return null;
+    if (!ro.attached || !so.attached || !ro.hasSize || !so.hasSize) return null;
+    final c = so.globalToLocal(ro.localToGlobal(ro.size.center(Offset.zero)));
+    return _Measure(c, ro.size.width);
+  }
+
+  void _resetFx() {
+    _flights.clear();
+    _trail.clear();
+    _shown = null;
+    _scheduled = 0;
+  }
+
+  void _onState() {
+    if (!mounted) return;
+    final g = widget.client.state;
+    final p = _prev;
+    _prev = g;
+    if (g == null || p == null) return;
+    if (g.round != p.round || (p.winner != null && g.winner == null)) {
+      setState(_resetFx);
+      return;
+    }
+    if (p.top.id == g.top.id) return;
+
+    final me = widget.client.pid;
+    final topId = g.top.id;
+    final wasMine = p.hand.any((c) => c.id == topId) &&
+        !g.hand.any((c) => c.id == topId);
+
+    Offset? from;
+    double fromW = 0;
+    double fromA = 0;
+    bool flip = false;
+    if (wasMine) {
+      final hp = _handPos[topId];
+      if (hp != null) {
+        from = hp.center;
+        fromW = hp.width;
+      }
+    } else if (p.turn != me) {
+      final sp = _seatPos[p.turn];
+      if (sp != null && sp.count > 0) {
+        final idx = topId % sp.count;
+        from = sp.slot.cardCenter(idx, sp.count);
+        fromW = sp.slot.cardWidth;
+        fromA = sp.slot.angle;
+        flip = true;
+      }
+    }
+
+    final Offset? start = from;
+    final prevTop = p.top;
+    setState(() {
+      if (start != null && _flights.isEmpty && _scheduled == 0) {
+        _shown = prevTop;
+      }
+      _trail.removeWhere((c) => c.id == prevTop.id);
+      _trail.add(prevTop);
+      while (_trail.length > _trailMax) {
+        _trail.removeAt(0);
+      }
+      if (start != null) _scheduled++;
+    });
+    if (start == null) return;
+
+    final origin = start;
+    final card = g.top;
+    final round = g.round;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final cur = widget.client.state;
+      if (cur == null || cur.round != round || _scheduled <= 0) {
+        setState(() {
+          if (_scheduled > 0) _scheduled--;
+          if (_flights.isEmpty && _scheduled == 0) _shown = null;
+        });
+        return;
+      }
+      final m = _measure(_discKey);
+      final to = m?.center ?? _discApprox;
+      final toW = m?.width ?? _discApproxW;
+      setState(() {
+        _scheduled--;
+        if (toW <= 0) {
+          if (_flights.isEmpty && _scheduled == 0) _shown = null;
+          return;
+        }
+        _flights.add(_Flight(
+          id: _seq++,
+          card: card,
+          from: origin,
+          to: to,
+          fromWidth: fromW,
+          toWidth: toW,
+          fromAngle: fromA,
+          toAngle: _angleOf(card.id),
+          flip: flip,
+        ));
+      });
+    });
+  }
+
+  void _landed(_Flight f) {
+    if (!mounted) return;
+    setState(() {
+      _flights.removeWhere((x) => x.id == f.id);
+      if (_flights.isEmpty && _scheduled == 0) {
+        _shown = null;
+      } else {
+        _shown = f.card;
+      }
+    });
   }
 
   int _cmp(UnoCard a, UnoCard b) {
@@ -167,22 +398,115 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  Widget _discardStack(GameView g, double csc) {
+    final w = 96 * csc;
+    final shown = _shown ?? g.top;
+    final under = _trail.where((c) => c.id != shown.id).toList();
+    return Container(
+      key: _discKey,
+      width: w,
+      height: w * 1.5,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: widget.settings.glow
+            ? [
+                BoxShadow(
+                  color: colorOf(g.color),
+                  blurRadius: 26,
+                  spreadRadius: 4,
+                ),
+              ]
+            : null,
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final c in under)
+            Positioned.fill(
+              child: Transform.rotate(
+                angle: _angleOf(c.id),
+                child: UnoCardView(
+                  key: ValueKey('trail_${c.id}'),
+                  card: c,
+                  width: w,
+                ),
+              ),
+            ),
+          Positioned.fill(
+            child: Transform.rotate(
+              angle: _angleOf(shown.id),
+              child: UnoCardView(
+                key: ValueKey('top_${shown.id}'),
+                card: shown,
+                width: w,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _centerBlock(
       GameView g, bool myTurn, double csc, double cy, double w) {
     final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
+    final r = max(144 * csc, 117 * csc + 24);
+    final t = r + 86;
     return Positioned(
       left: 0,
       right: 0,
       top: cy - 170,
       height: 340,
-      child: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (g.pending > 0)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 14),
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: canDraw ? widget.client.draw : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          UnoCardView(
+                              key: _pileKey, faceDown: true, width: 78 * csc),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${g.drawCount}',
+                            style: const TextStyle(color: Colors.white60),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 24 * csc),
+                    _discardStack(g, csc),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
+                        size: 20),
+                    const SizedBox(width: 6),
+                    Text('Warna: ${colorName(g.color)}'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _noticeView(w),
+              ],
+            ),
+          ),
+          if (g.pending > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 170 - t / 2 - 46,
+              child: Center(
+                child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
@@ -197,71 +521,9 @@ class _TableScreenState extends State<TableScreen> {
                     ),
                   ),
                 ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  GestureDetector(
-                    onTap: canDraw ? widget.client.draw : null,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        UnoCardView(faceDown: true, width: 78 * csc),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${g.drawCount}',
-                          style: const TextStyle(color: Colors.white60),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 24 * csc),
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: widget.settings.glow
-                          ? [
-                              BoxShadow(
-                                color: colorOf(g.color),
-                                blurRadius: 26,
-                                spreadRadius: 4,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 320),
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 1.25, end: 1).animate(
-                            CurvedAnimation(
-                                parent: anim, curve: Curves.easeOutCubic),
-                          ),
-                          child: child,
-                        ),
-                      ),
-                      child: UnoCardView(
-                        key: ValueKey('top_${g.top.id}'),
-                        card: g.top,
-                        width: 96 * csc,
-                      ),
-                    ),
-                  ),
-                ],
               ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
-                      size: 20),
-                  const SizedBox(width: 6),
-                  Text('Warna: ${colorName(g.color)}'),
-                ],
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -274,13 +536,15 @@ class _TableScreenState extends State<TableScreen> {
     final reserve = base * 1.5 * 1.42 + raise + 6;
     final tableH = max(240.0, h - reserve - statusH);
     final csc = min(sc, (w - 160) / 198).clamp(0.55, 1.3).toDouble();
-    final cy = tableH * 0.58;
+    final cy = tableH * 0.66;
     final tw = 198 * csc;
-    final pile = Offset(w / 2 - tw / 2 + 39 * csc, cy - 10);
+    final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, cy - 55);
+    _discApprox = Offset(w / 2 - tw / 2 + 150 * csc, cy - 43);
+    _discApproxW = 96 * csc;
     final block = Rect.fromCenter(
       center: Offset(w / 2, cy),
       width: tw + 16,
-      height: 144 * csc + 44,
+      height: 144 * csc + 84,
     );
     final others = _others(g);
     final slots = SeatLayout.compute(w, tableH, others.length, block);
@@ -298,16 +562,31 @@ class _TableScreenState extends State<TableScreen> {
     final handH = ch + (rows - 1) * ry + raise + 6;
 
     final out = <Widget>[_centerBlock(g, myTurn, csc, cy, w)];
+    final seenNow = <String>{};
+    var fresh = 0;
+    Duration delayFor(String key) {
+      seenNow.add(key);
+      if (_seen.contains(key)) return Duration.zero;
+      final d = Duration(milliseconds: min(fresh, 10) * 60);
+      fresh++;
+      return d;
+    }
+
+    _handPos.clear();
+    _seatPos.clear();
 
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final slot = slots[i];
       final cnt = s.out ? 0 : s.count;
+      _seatPos[s.pid] = _SeatPos(slot, cnt);
       final order = [for (var k = 0; k < cnt; k++) k];
       if (slot.topFirst) order.sort((a, b) => b.compareTo(a));
       for (final k in order) {
+        final fk = 'o_${s.pid}_$k';
         out.add(FlyCard(
-          key: ValueKey('o_${s.pid}_$k'),
+          key: ValueKey(fk),
+          delay: delayFor(fk),
           from: pile,
           to: slot.cardCenter(k, cnt),
           width: slot.cardWidth,
@@ -339,19 +618,42 @@ class _TableScreenState extends State<TableScreen> {
       final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
       final ok = myTurn && g.playable.contains(card.id);
       final y = h - 6 - ch / 2 - (rows - 1 - row) * ry - (ok ? raise : 0);
+      _handPos[card.id] = _HandPos(Offset(x, y), cw);
+      final hk = 'h_${card.id}';
       out.add(FlyCard(
-        key: ValueKey('h_${card.id}'),
+        key: ValueKey(hk),
+        delay: delayFor(hk),
         from: pile,
         to: Offset(x, y),
         width: cw,
         angle: 0,
+        back: UnoCardView(faceDown: true, width: cw),
         child: GestureDetector(
           onTap: () => _tapCard(card),
-          child: Opacity(
-            opacity: (myTurn && !ok) ? 0.45 : 1,
-            child: UnoCardView(card: card, width: cw, showIndex: true),
+          child: UnoCardView(
+            card: card,
+            width: cw,
+            showIndex: true,
+            dimmed: myTurn && !ok,
           ),
         ),
+      ));
+    }
+
+    _seen = seenNow;
+
+    for (final f in _flights) {
+      out.add(PlayFlight(
+        key: ValueKey('f_${f.id}'),
+        card: f.card,
+        from: f.from,
+        to: f.to,
+        fromWidth: f.fromWidth,
+        toWidth: f.toWidth,
+        fromAngle: f.fromAngle,
+        toAngle: f.toAngle,
+        flip: f.flip,
+        onDone: () => _landed(f),
       ));
     }
 
@@ -570,7 +872,13 @@ class _TableScreenState extends State<TableScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              final m = _measure(_pileKey);
+              if (m != null) _pileC = m.center;
+            });
             return Stack(
+              key: _stackKey,
               children: [
                 ..._scene(g, myTurn, box.maxWidth, box.maxHeight),
                 if (g.winner != null) _winner(g),
