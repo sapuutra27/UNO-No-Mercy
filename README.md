@@ -175,6 +175,6 @@ This is an unofficial fan-made project for personal use with friends. It is **no
 
 <br>
 
-Made with ❤️ by **TwentySeven**
+Made with by **TwentySeven**
 
 </div>
