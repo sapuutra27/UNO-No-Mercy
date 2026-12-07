@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../audio.dart';
 import '../models.dart';
 import '../settings.dart';
 import '../widgets/uno_card.dart';
@@ -133,6 +134,46 @@ class OptionsScreen extends StatelessWidget {
                   title: const Text('Urutkan kartu otomatis'),
                   value: settings.autoSort,
                   onChanged: settings.setAutoSort,
+                ),
+                _section('SUARA'),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Musik latar'),
+                  value: settings.musicOn,
+                  onChanged: settings.setMusicOn,
+                ),
+                Row(
+                  children: [
+                    const Text('Volume musik'),
+                    Expanded(
+                      child: Slider(
+                        value: settings.musicVol,
+                        onChanged: settings.musicOn ? settings.setMusicVol : null,
+                        onChangeEnd: (_) => settings.persist(),
+                      ),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Efek suara'),
+                  value: settings.sfxOn,
+                  onChanged: settings.setSfxOn,
+                ),
+                Row(
+                  children: [
+                    const Text('Volume efek'),
+                    Expanded(
+                      child: Slider(
+                        value: settings.sfxVol,
+                        onChanged: settings.sfxOn ? settings.setSfxVol : null,
+                        onChangeEnd: (_) {
+                          settings.persist();
+                          Sfx.instance.play('click');
+                        },
+                      ),
+                    ),
+                  ],
                 ),
                 _section('SINGLE PLAYER'),
                 const Text('Kecepatan bot'),

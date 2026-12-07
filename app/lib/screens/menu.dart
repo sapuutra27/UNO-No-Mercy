@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../audio.dart';
+
 class UnoLogo extends StatelessWidget {
   const UnoLogo({super.key});
 
@@ -87,17 +89,22 @@ class MenuButton extends StatelessWidget {
     );
   }
 
+  void _tap() {
+    Sfx.instance.play('click');
+    onTap();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (primary) {
       return FilledButton.icon(
-        onPressed: onTap,
+        onPressed: _tap,
         icon: Icon(icon),
         label: _label(),
       );
     }
     return OutlinedButton.icon(
-      onPressed: onTap,
+      onPressed: _tap,
       icon: Icon(icon),
       label: _label(),
     );

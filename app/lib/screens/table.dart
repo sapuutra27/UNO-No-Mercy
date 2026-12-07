@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../audio.dart';
 import '../engine.dart' show targetScore;
 import '../models.dart';
 import '../session.dart';
@@ -157,6 +158,8 @@ class _TableScreenState extends State<TableScreen> {
   int _scheduled = 0;
   int _seq = 0;
   int _noticeSeq = 0;
+  Timer? _lowTimer;
+  int _lowSeq = -1;
 
   @override
   void initState() {
@@ -164,6 +167,71 @@ class _TableScreenState extends State<TableScreen> {
     _prev = widget.client.state;
     widget.client.addListener(_onState);
     _sub = widget.client.toasts.listen(_pushNotice);
+    if (_prev != null) _dealSound();
+    _armLow(_prev);
+  }
+
+  void _dealSound() {
+    Sfx.instance.play('shuffle');
+    Sfx.instance.playLater('card_deal', 1900);
+  }
+
+  void _armLow(GameView? g) {
+    final me = widget.client.pid;
+    if (g == null || g.winner != null || g.turn != me || g.turnMs <= 0) {
+      _lowTimer?.cancel();
+      _lowTimer = null;
+      _lowSeq = -1;
+      return;
+    }
+    if (_lowSeq == g.turnSeq) return;
+    _lowTimer?.cancel();
+    _lowSeq = g.turnSeq;
+    final wait = g.turnLeft - (g.turnMs * 0.3).round();
+    final seq = g.turnSeq;
+    _lowTimer = Timer(Duration(milliseconds: wait < 0 ? 0 : wait), () {
+      if (!mounted) return;
+      final cur = widget.client.state;
+      if (cur == null || cur.winner != null || cur.turnSeq != seq) return;
+      Sfx.instance.play('timer_low');
+    });
+  }
+
+  void _sound(GameView p, GameView g) {
+    final a = Sfx.instance;
+    final me = widget.client.pid;
+    if (g.round != p.round) {
+      _dealSound();
+      return;
+    }
+    if (g.winner != null && p.winner == null) {
+      final mw = g.matchWinner;
+      if (mw != null) {
+        a.play(mw == me ? 'win_match' : 'lose_match');
+      } else if (g.winner == me) {
+        a.play('win_round');
+      }
+      return;
+    }
+    if (g.top.id != p.top.id) {
+      a.play('card_play');
+      if (Sfx.isDanger(g.top.type, g.top.value)) a.playLater('danger', 160);
+    } else {
+      var drew = g.hand.length > p.hand.length;
+      if (!drew) {
+        for (final s in g.seats) {
+          if (s.pid == me) continue;
+          final i = p.seats.indexWhere((x) => x.pid == s.pid);
+          if (i >= 0 && s.count > p.seats[i].count) {
+            drew = true;
+            break;
+          }
+        }
+      }
+      if (drew) a.play('card_draw');
+    }
+    if (g.unoPid != null && g.unoPid != p.unoPid) a.play('uno');
+    if (g.winner == null && g.turn == me && p.turn != me) a.play('turn');
   }
 
   void _pushNotice(String text) {
@@ -224,6 +292,7 @@ class _TableScreenState extends State<TableScreen> {
   void dispose() {
     widget.client.removeListener(_onState);
     _sub?.cancel();
+    _lowTimer?.cancel();
     super.dispose();
   }
 
@@ -250,7 +319,9 @@ class _TableScreenState extends State<TableScreen> {
     final g = widget.client.state;
     final p = _prev;
     _prev = g;
+    _armLow(g);
     if (g == null || p == null) return;
+    _sound(p, g);
     if (g.round != p.round || (p.winner != null && g.winner == null)) {
       setState(_resetFx);
       return;
@@ -369,7 +440,10 @@ class _TableScreenState extends State<TableScreen> {
           runSpacing: 12,
           children: ['R', 'Y', 'G', 'B'].map((k) {
             return GestureDetector(
-              onTap: () => Navigator.of(ctx).pop(k),
+              onTap: () {
+                Sfx.instance.play('color_pick');
+                Navigator.of(ctx).pop(k);
+              },
               child: Container(
                 width: 56,
                 height: 56,
@@ -854,14 +928,20 @@ class _TableScreenState extends State<TableScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFE53935),
               ),
-              onPressed: c.callUno,
+              onPressed: () {
+                Sfx.instance.play('click');
+                c.callUno();
+              },
               child: const Text('UNO!'),
             ),
             const SizedBox(width: 8),
           ],
           if (canCatch) ...[
             OutlinedButton(
-              onPressed: c.catchUno,
+              onPressed: () {
+                Sfx.instance.play('click');
+                c.catchUno();
+              },
               child: const Text('Tangkap UNO'),
             ),
             const SizedBox(width: 8),
