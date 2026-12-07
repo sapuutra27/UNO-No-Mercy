@@ -76,6 +76,38 @@ for (let i = 0; i < games; i++) {
   else stuck++;
   if (r.steps > maxSteps) maxSteps = r.steps;
 }
+function testTimeout() {
+  const ids = ['a', 'b', 'c'];
+  const expected = g.buildDeck().length;
+  for (let seed = 1; seed <= 200; seed++) {
+    const s = g.createGame(ids, seeded(seed));
+    for (let k = 0; k < 40 && s.winner === null; k++) {
+      const before = s.turn;
+      const seq = s.turnSeq;
+      const handBefore = s.players[before].hand.length;
+      s.turnDeadline = Date.now() - 1;
+      if (g.turnLeft(s) !== 0) throw new Error('turnLeft harus 0');
+      const r = g.timeout(s);
+      if (r.error) throw new Error('timeout error ' + r.error);
+      if (s.winner !== null) break;
+      if (s.turn === before && !s.players[before].out) throw new Error('giliran tidak pindah setelah timeout');
+      if (s.drewThisTurn) throw new Error('drewThisTurn harus false setelah timeout');
+      if (s.turnSeq === seq) throw new Error('timer tidak di-restart');
+      if (s.players[before].hand.length <= handBefore && !s.players[before].out) throw new Error('kartu tidak ditarik');
+      if (g.turnLeft(s) <= 0) throw new Error('timer baru harus > 0');
+      let n = s.draw.length + s.discard.length;
+      for (const p of s.players) n += p.hand.length;
+      if (n !== expected) throw new Error('kartu hilang saat timeout');
+      s.events = [];
+    }
+  }
+  const s2 = g.createGame(ids, seeded(7));
+  const v = g.viewFor(s2, 'a');
+  if (v.turnMs !== g.TURN_LIMIT_MS || v.turnLeft <= 0 || v.turnSeq < 1) throw new Error('view timer salah');
+  console.log('tes timeout: ok');
+}
+testTimeout();
+
 console.log('deck:', g.buildDeck().length, 'kartu');
 console.log('selesai:', finished, '/', games, ' macet:', stuck, ' langkah terpanjang:', maxSteps);
 if (stuck > games * 0.05) process.exit(1);

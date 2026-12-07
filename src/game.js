@@ -3,6 +3,7 @@ const MERCY_LIMIT = 25;
 const HAND_SIZE = 7;
 const TARGET_SCORE = 1000;
 const MERCY_BONUS = 250;
+const TURN_LIMIT_MS = 20000;
 const DRAW_VALUE = { draw2: 2, draw4: 4, wrev4: 4, wdraw6: 6, wdraw10: 10 };
 
 const DECK_CONFIG = {
@@ -85,10 +86,21 @@ function nextIndex(s, from, steps) {
   return idx;
 }
 
+function restartTurn(s) {
+  s.turnSeq += 1;
+  s.turnDeadline = Date.now() + TURN_LIMIT_MS;
+}
+
+function turnLeft(s) {
+  if (s.winner !== null) return 0;
+  return Math.max(0, s.turnDeadline - Date.now());
+}
+
 function advance(s, steps) {
   s.turn = nextIndex(s, s.turn, steps);
   s.drewThisTurn = false;
   s.drawnId = null;
+  restartTurn(s);
 }
 
 function win(s, id) {
@@ -120,6 +132,7 @@ function checkMercy(s) {
     s.turn = nextIndex(s, s.turn, 1);
     s.drewThisTurn = false;
     s.drawnId = null;
+    restartTurn(s);
   }
 }
 
@@ -162,6 +175,8 @@ function createGame(playerIds, rng = Math.random, opts = {}) {
     pendingMin: 0,
     drewThisTurn: false,
     winner: null,
+    turnSeq: 0,
+    turnDeadline: 0,
     events: []
   };
   for (let i = 0; i < HAND_SIZE; i++) {
@@ -174,6 +189,7 @@ function createGame(playerIds, rng = Math.random, opts = {}) {
   }
   s.discard.push(first);
   s.color = first.color;
+  restartTurn(s);
   return s;
 }
 
@@ -327,6 +343,20 @@ function draw(s, pid) {
     return { ok: true };
   }
   s.drewThisTurn = true;
+  restartTurn(s);
+  return { ok: true };
+}
+
+function timeout(s) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const pid = s.players[s.turn].id;
+  s.events.push({ t: 'timeout', pid });
+  if (!s.drewThisTurn) {
+    const r = draw(s, pid);
+    if (r.error) return r;
+    if (s.winner !== null) return { ok: true };
+  }
+  if (s.drewThisTurn && s.winner === null && s.players[s.turn].id === pid) advance(s, 1);
   return { ok: true };
 }
 
@@ -384,7 +414,10 @@ function viewFor(s, pid) {
     round: s.round,
     gain: s.roundGain,
     matchWinner: s.matchWinner,
-    unoPid: s.winner === null ? s.unoRisk : null
+    unoPid: s.winner === null ? s.unoRisk : null,
+    turnMs: s.winner === null ? TURN_LIMIT_MS : 0,
+    turnLeft: turnLeft(s),
+    turnSeq: s.turnSeq
   };
 }
 
@@ -393,6 +426,9 @@ module.exports = {
   MERCY_LIMIT,
   TARGET_SCORE,
   MERCY_BONUS,
+  TURN_LIMIT_MS,
+  turnLeft,
+  timeout,
   cardPoints,
   buildDeck,
   createGame,

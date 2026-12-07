@@ -44,6 +44,25 @@ function broadcastRoom(room) {
   for (const m of room.members.values()) send(m.ws, msg);
 }
 
+function armTurn(room) {
+  if (room.turnTimer) clearTimeout(room.turnTimer);
+  room.turnTimer = null;
+  const g = room.game;
+  if (!g || g.winner) return;
+  room.turnTimer = setTimeout(() => {
+    if (room.game !== g || g.winner) return;
+    if (game.turnLeft(g) > 0) return armTurn(room);
+    game.timeout(g);
+    broadcastState(room);
+  }, game.turnLeft(g) + 50);
+}
+
+function dropRoom(code) {
+  const room = rooms.get(code);
+  if (room && room.turnTimer) clearTimeout(room.turnTimer);
+  rooms.delete(code);
+}
+
 function broadcastState(room) {
   if (!room.game) return;
   const events = room.game.events;
@@ -51,6 +70,7 @@ function broadcastState(room) {
   for (const m of room.members.values()) {
     send(m.ws, { t: 'state', state: game.viewFor(room.game, m.pid), events });
   }
+  armTurn(room);
 }
 
 function findByToken(room, token) {
@@ -93,7 +113,7 @@ function handle(ws, msg) {
     if (ws.ctx) return send(ws, { t: 'error', msg: 'already_in_room' });
     const code = makeCode();
     if (!code) return send(ws, { t: 'error', msg: 'server_busy' });
-    const room = { code, host: null, members: new Map(), game: null, lastActive: Date.now() };
+    const room = { code, host: null, members: new Map(), game: null, turnTimer: null, lastActive: Date.now() };
     const member = addMember(room, msg.name);
     room.host = member.pid;
     rooms.set(code, room);
@@ -178,7 +198,7 @@ function leave(ws) {
       room.host = next ? next.pid : null;
     }
   }
-  if (room.members.size === 0) rooms.delete(room.code);
+  if (room.members.size === 0) dropRoom(room.code);
   else broadcastRoom(room);
 }
 
@@ -228,7 +248,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
     const anyOnline = [...room.members.values()].some((m) => m.ws);
-    if (!anyOnline && now - room.lastActive > ROOM_IDLE_MS) rooms.delete(code);
+    if (!anyOnline && now - room.lastActive > ROOM_IDLE_MS) dropRoom(code);
   }
 }, 30000);
 
