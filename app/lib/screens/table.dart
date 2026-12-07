@@ -173,7 +173,7 @@ class _TableScreenState extends State<TableScreen> {
 
   void _dealSound() {
     Sfx.instance.play('shuffle');
-    Sfx.instance.playLater('card_deal', 1900);
+    Sfx.instance.playLater('card_deal', Sfx.dealGapMs);
   }
 
   void _armLow(GameView? g) {
@@ -215,7 +215,7 @@ class _TableScreenState extends State<TableScreen> {
     }
     if (g.top.id != p.top.id) {
       a.play('card_play');
-      if (Sfx.isDanger(g.top.type, g.top.value)) a.playLater('danger', 160);
+      if (Sfx.isDanger(g.top.type, g.top.value)) a.playDanger();
     } else {
       var drew = g.hand.length > p.hand.length;
       if (!drew) {
