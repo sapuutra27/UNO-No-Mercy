@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🃏 UNO No Mercy
+# UNO No Mercy
 
 ### Play the brutal card game online with your friends.
 **Create a room. Share the code. Show no mercy.**
@@ -21,22 +21,26 @@
 
 ---
 
-## ✨ Features
+## Features
 
-| | Feature | Details |
-|---|---|---|
-| 🌐 | **Online multiplayer** | Play with friends anywhere through a real-time WebSocket server |
-| 🚪 | **Private rooms** | Create a room, get a 5-character code, friends join with the code |
-| 👥 | **2 to 6 players** | The host decides when the match starts |
-| 🔁 | **Reconnect support** | Lost connection? Rejoin your seat with a secure token |
-| 🛡️ | **Server-authoritative** | The server shuffles, deals and validates every move, so cheating is not possible |
-| 🙈 | **Hidden hands** | Each player only ever receives their own cards |
-| 💀 | **Mercy rule** | Reach 25 cards and you are out |
-| 🧪 | **Tested rules engine** | Simulated with 600 bot games, zero stuck games, card count always stays at 168 |
+| Feature | Details |
+|---|---|
+| **Online multiplayer** | Play with friends anywhere through a real-time WebSocket server |
+| **Host from your phone** | One player can host the room directly from the app, no separate server needed |
+| **Single player** | Play offline against bots with adjustable bot speed |
+| **Private rooms** | Create a room, get a 5-character code, friends join with the code |
+| **2 to 6 players** | The host decides when the match starts |
+| **Reconnect support** | Lost connection? Rejoin your seat with a secure token |
+| **Server-authoritative** | The server shuffles, deals and validates every move, so cheating is not possible |
+| **Hidden hands** | Each player only ever receives their own cards |
+| **Mercy rule** | Reach 25 cards and you are out |
+| **Sound** | Background music in the menu and in game, plus sound effects, each with its own volume and toggle |
+| **Customization** | Card size, accent color, card glow and automatic hand sorting |
+| **Tested rules engine** | Simulated with 600 bot games, zero stuck games, card count always stays at 168 |
 
 ---
 
-## 🎴 Game Rules
+## Game Rules
 
 ### Special cards
 
@@ -55,15 +59,15 @@
 
 ### Core rules
 
-- 🔥 **Stacking:** draw cards can be answered with another draw card of the same or higher value (+2, +4, +6, +10).
-- 📥 **Draw until you can play:** when you have no playable card, you keep drawing until you get one, then you may play it or pass.
-- 💀 **Mercy:** a player holding 25 or more cards is eliminated and their cards return to the deck.
-- ⏱️ **Turn timer:** every turn has 20 seconds. When the bar runs out the game draws for that player automatically, bots included. If the drawn card is playable but not played, the turn is skipped.
-- 🏆 **Win:** be the first to empty your hand, or be the last player standing.
+- **Stacking:** draw cards can be answered with another draw card of the same or higher value (+2, +4, +6, +10).
+- **Draw until you can play:** when you have no playable card, you keep drawing until you get one, then you may play it or pass.
+- **Mercy:** a player holding 25 or more cards is eliminated and their cards return to the deck.
+- **Turn timer:** every turn has 20 seconds. When the bar runs out the game draws for that player automatically, bots included. If the drawn card is playable but not played, the turn is skipped.
+- **Win:** be the first to empty your hand, or be the last player standing.
 
 ---
 
-## 🧱 Deck
+## Deck
 
 The deck contains **168 cards**. Counts are fully configurable in `DECK_CONFIG` inside `src/game.js`, so you can match your own physical deck.
 
@@ -84,7 +88,7 @@ The deck contains **168 cards**. Counts are fully configurable in `DECK_CONFIG` 
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 git clone https://github.com/sapuutra27/UNO-No-Mercy.git
@@ -99,7 +103,7 @@ npm start
 
 ---
 
-## ☁️ Deploy
+## Deploy
 
 The server is a single Node.js process, so it runs on any free host that supports WebSockets.
 
@@ -113,7 +117,7 @@ The server is a single Node.js process, so it runs on any free host that support
 
 ---
 
-## 📡 Protocol
+## Protocol
 
 Clients and server talk in JSON over WebSocket. The full message list is in [`PROTOCOL.md`](PROTOCOL.md).
 
@@ -127,48 +131,88 @@ Clients and server talk in JSON over WebSocket. The full message list is in [`PR
 
 ---
 
-## 🗂️ Project Structure
+## Android App
+
+The Flutter client lives in `app/`. The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds a release APK on every push that touches `app/`, and attaches it to the release when you push a `v*` tag.
+
+To build locally:
+
+```bash
+cd app
+flutter pub get
+flutter build apk --release --split-per-abi
+```
+
+### Log file
+
+The app writes a log to help track errors and bugs. It records app start, lifecycle changes, navigation, audio loading and state changes, connection and host server errors, and every unhandled Flutter or Dart error with its stack trace.
+
+```
+Android/data/com.twentyseven.unomercy/logs/unomercy.log
+```
+
+When the file grows past 512 KB it is rotated to `unomercy.log.old` and a new one is started. If you report a bug, please attach this file.
+
+---
+
+## Project Structure
 
 ```
 UNO-No-Mercy
+├── .github/workflows
+│   └── build-apk.yml      APK build workflow
+├── app                    Flutter Android client
+│   ├── assets/audio       music and sound effects
+│   └── lib
+│       ├── audio.dart         music and sound effects
+│       ├── log.dart           log file writer
+│       ├── engine.dart        local rules engine
+│       ├── host_server.dart   in-app host server
+│       ├── local_game.dart    single player session
+│       ├── net.dart           WebSocket client
+│       ├── screens            menu, lobby, table, options
+│       └── widgets            card and layout widgets
 ├── src
-│   ├── game.js        rules engine
-│   ├── server.js      rooms and WebSocket server
-│   └── simulate.js    bot simulation tests
-├── PROTOCOL.md        message reference
+│   ├── game.js            rules engine
+│   ├── server.js          rooms and WebSocket server
+│   └── simulate.js        bot simulation tests
+├── PROTOCOL.md            message reference
 ├── package.json
 └── README.md
 ```
 
 ---
 
-## 🗺️ Roadmap
+## Roadmap
 
 - [x] Rules engine for UNO No Mercy
 - [x] Room system with codes and reconnect
 - [x] Simulation tests
-- [ ] Flutter Android app (lobby, room, game table)
-- [ ] Card art and animations
-- [ ] Sound effects
-- [ ] GitHub Actions workflow to build the APK automatically
+- [x] Flutter Android app (menu, lobby, room, game table)
+- [x] Single player against bots
+- [x] Host a room from the phone
+- [x] Sound effects and background music
+- [x] GitHub Actions workflow to build the APK automatically
+- [x] Log file for errors and bugs
+- [ ] Card art and more animations
 - [ ] In-game chat
 
 ---
 
-## 🙌 Credits
+## Credits
 
 <div align="center">
 
 | Role | Name |
 |---|---|
-| 🎴 **Original game** | **Mattel**, creator of UNO and UNO Show 'em No Mercy |
-| 💻 **App Developer** | **TwentySeven** |
+| **Original game** | **Mattel**, creator of UNO and UNO Show 'em No Mercy |
+| **App Developer** | **TwentySeven** |
 
 </div>
 
 ---
 
-## ⚠️ Disclaimer
+## Disclaimer
 
 This is an unofficial fan-made project for personal use with friends. It is **not affiliated with, endorsed by, or sponsored by Mattel**. UNO and UNO Show 'em No Mercy are trademarks of Mattel, Inc. All rights to the original game, name and card designs belong to their respective owners.
 
@@ -176,6 +220,6 @@ This is an unofficial fan-made project for personal use with friends. It is **no
 
 <br>
 
-Made with by **TwentySeven**
+Made by **TwentySeven**
 
 </div>
