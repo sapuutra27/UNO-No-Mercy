@@ -26,13 +26,20 @@ class Seat {
   final String pid;
   final int count;
   final bool out;
+  final int score;
 
-  const Seat({required this.pid, required this.count, required this.out});
+  const Seat({
+    required this.pid,
+    required this.count,
+    required this.out,
+    this.score = 0,
+  });
 
   factory Seat.fromJson(Map<String, dynamic> j) => Seat(
         pid: j['pid'] as String,
         count: (j['count'] as num).toInt(),
         out: j['out'] as bool,
+        score: (j['score'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -48,6 +55,10 @@ class GameView {
   final int drawCount;
   final bool drewThisTurn;
   final String? winner;
+  final int round;
+  final int gain;
+  final String? matchWinner;
+  final String? unoPid;
 
   const GameView({
     required this.seats,
@@ -61,6 +72,10 @@ class GameView {
     required this.drawCount,
     required this.drewThisTurn,
     required this.winner,
+    this.round = 1,
+    this.gain = 0,
+    this.matchWinner,
+    this.unoPid,
   });
 
   factory GameView.fromJson(Map<String, dynamic> j) => GameView(
@@ -79,6 +94,10 @@ class GameView {
         drawCount: (j['drawCount'] as num).toInt(),
         drewThisTurn: j['drewThisTurn'] as bool,
         winner: j['winner'] as String?,
+        round: (j['round'] as num?)?.toInt() ?? 1,
+        gain: (j['gain'] as num?)?.toInt() ?? 0,
+        matchWinner: j['matchWinner'] as String?,
+        unoPid: j['unoPid'] as String?,
       );
 }
 

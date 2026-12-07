@@ -234,6 +234,7 @@ class HostServer {
                 'pid': s.pid,
                 'count': s.count,
                 'out': s.out,
+                'score': s.score,
               })
           .toList(),
       'hand': v.hand.map(_cardJson).toList(),
@@ -246,6 +247,10 @@ class HostServer {
       'drawCount': v.drawCount,
       'drewThisTurn': v.drewThisTurn,
       'winner': v.winner,
+      'round': v.round,
+      'gain': v.gain,
+      'matchWinner': v.matchWinner,
+      'unoPid': v.unoPid,
     };
   }
 
@@ -391,7 +396,16 @@ class HostServer {
         _fail(ws, 'need_more_players');
         return;
       }
-      room.game = UnoEngine(online.map((m) => m.pid).toList(), _rng);
+      final carry = (cur != null && cur.winner != null && cur.matchWinner == null)
+          ? Map<String, int>.of(cur.scores)
+          : null;
+      final round = (carry != null && cur != null) ? cur.round + 1 : 1;
+      room.game = UnoEngine(
+        online.map((m) => m.pid).toList(),
+        _rng,
+        carry: carry,
+        round: round,
+      );
       room.members.removeWhere((_, m) => m.ws == null);
       _broadcastRoom(room);
       _broadcastState(room);
@@ -420,6 +434,10 @@ class HostServer {
       err = g.draw(member.pid);
     } else if (t == 'pass') {
       err = g.pass(member.pid);
+    } else if (t == 'uno') {
+      err = g.callUno(member.pid);
+    } else if (t == 'catch') {
+      err = g.catchUno(member.pid);
     } else {
       err = 'unknown_action';
     }

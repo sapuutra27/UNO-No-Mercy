@@ -32,6 +32,12 @@ String errorText(String code) {
       return 'Tarik kartu dulu.';
     case 'already_drew':
       return 'Kamu sudah menarik kartu.';
+    case 'must_play_drawn':
+      return 'Mainkan kartu yang baru kamu tarik.';
+    case 'no_uno':
+      return 'Tidak ada yang perlu UNO sekarang.';
+    case 'no_catch':
+      return 'Sudah terlambat menangkap UNO.';
     case 'game_over':
       return 'Permainan sudah selesai.';
     case 'no_such_card':
@@ -255,6 +261,10 @@ class GameClient extends GameSession {
         _toasts.add('$who gugur, kartunya mencapai 25');
       } else if (t == 'penalty') {
         _toasts.add('$who menarik ${e['n']} kartu');
+      } else if (t == 'uno') {
+        _toasts.add('$who: UNO!');
+      } else if (t == 'uno_catch') {
+        _toasts.add('$who lupa UNO, menarik ${e['n']} kartu');
       }
     }
   }
@@ -299,6 +309,12 @@ class GameClient extends GameSession {
 
   @override
   void pass() => _send({'t': 'pass'});
+
+  @override
+  void callUno() => _send({'t': 'uno'});
+
+  @override
+  void catchUno() => _send({'t': 'catch'});
 
   @override
   void playAgain() => showBackToLobby();

@@ -6,6 +6,14 @@ const List<String> unoColors = ['R', 'Y', 'G', 'B'];
 const int mercyLimit = 25;
 const int handSize = 7;
 const int numberCopies = 2;
+const int targetScore = 1000;
+const int mercyBonus = 250;
+
+int cardPoints(UnoCard c) {
+  if (c.type == 'num') return c.value;
+  if (c.isWild) return 50;
+  return 20;
+}
 
 const Map<String, int> drawValue = {
   'draw2': 2,
@@ -51,11 +59,22 @@ class UnoEngine {
   int pendingMin = 0;
   bool drewThisTurn = false;
   String? winner;
+  String? matchWinner;
+  String? unoRisk;
+  int? drawnId;
+  int roundGain = 0;
+  final int round;
+  final Map<String, int> scores;
   final List<Map<String, dynamic>> events = [];
 
-  UnoEngine(List<String> ids, Random random)
-      : rng = random,
+  UnoEngine(
+    List<String> ids,
+    Random random, {
+    Map<String, int>? carry,
+    this.round = 1,
+  })  : rng = random,
         players = ids.map((id) => EnginePlayer(id)).toList(),
+        scores = {for (final id in ids) id: carry?[id] ?? 0},
         drawPile = _shuffled(buildDeck(), random) {
     for (var i = 0; i < handSize; i++) {
       for (final p in players) {
@@ -146,6 +165,29 @@ class UnoEngine {
   void _advance(int steps) {
     turn = _nextIndex(turn, steps);
     drewThisTurn = false;
+    drawnId = null;
+  }
+
+  EnginePlayer? _byId(String id) {
+    for (final p in players) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  void _win(String id) {
+    winner = id;
+    unoRisk = null;
+    var gain = 0;
+    for (final p in players) {
+      if (p.id == id) continue;
+      gain += p.out ? mercyBonus : p.hand.fold<int>(0, (a, c) => a + cardPoints(c));
+    }
+    roundGain = gain;
+    final total = (scores[id] ?? 0) + gain;
+    scores[id] = total;
+    if (total >= targetScore) matchWinner = id;
+    events.add({'t': 'win', 'pid': id, 'gain': gain});
   }
 
   void _checkMercy() {
@@ -159,12 +201,12 @@ class UnoEngine {
     }
     final alive = active;
     if (alive.length == 1 && winner == null) {
-      winner = alive.first.id;
-      events.add({'t': 'win', 'pid': winner});
+      _win(alive.first.id);
     }
     if (players[turn].out && winner == null) {
       turn = _nextIndex(turn, 1);
       drewThisTurn = false;
+      drawnId = null;
     }
   }
 
@@ -178,6 +220,11 @@ class UnoEngine {
     final top = topCard;
     if (card.type == 'num') return top.type == 'num' && top.value == card.value;
     return top.type == card.type;
+  }
+
+  bool _isPlayable(UnoCard card) {
+    if (drewThisTurn && drawnId != null && card.id != drawnId) return false;
+    return canPlay(card);
   }
 
   void _rotateHands() {
@@ -207,6 +254,9 @@ class UnoEngine {
     if (pos < 0) return 'no_such_card';
     final card = me.hand[pos];
     if (!canPlay(card)) return 'illegal_card';
+    if (drewThisTurn && drawnId != null && card.id != drawnId) {
+      return 'must_play_drawn';
+    }
     if (card.color == 'W' && !unoColors.contains(chosen)) return 'color_required';
     EnginePlayer? tgt;
     if (card.isSeven) {
@@ -219,6 +269,7 @@ class UnoEngine {
       if (tgt == null && active.length > 1) return 'target_required';
     }
 
+    unoRisk = null;
     me.hand.removeAt(pos);
     discard.add(card);
     color = card.color == 'W' ? chosen! : card.color;
@@ -255,6 +306,7 @@ class UnoEngine {
       case 'wrev4':
         dir = -dir;
         _applyDraw(card);
+        if (alive == 2) steps = 2;
         break;
       case 'discardall':
         final keep = <UnoCard>[];
@@ -282,11 +334,11 @@ class UnoEngine {
     }
 
     if (me.hand.isEmpty && !me.out) {
-      winner = me.id;
-      events.add({'t': 'win', 'pid': me.id});
+      _win(me.id);
       return null;
     }
 
+    unoRisk = (me.hand.length == 1 && !me.out) ? me.id : null;
     _checkMercy();
     if (winner != null) return null;
     _advance(steps);
@@ -298,6 +350,9 @@ class UnoEngine {
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
     if (drewThisTurn) return 'already_drew';
+
+    unoRisk = null;
+    drawnId = null;
 
     if (pending > 0) {
       final n = pending;
@@ -320,6 +375,7 @@ class UnoEngine {
       me.hand.add(c);
       if (canPlay(c)) {
         found = true;
+        drawnId = c.id;
         break;
       }
     }
@@ -339,7 +395,37 @@ class UnoEngine {
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
     if (!drewThisTurn) return 'draw_first';
+    final d = drawnId;
+    if (d != null) {
+      for (final c in me.hand) {
+        if (c.id == d && canPlay(c)) return 'must_play_drawn';
+      }
+    }
     _advance(1);
+    return null;
+  }
+
+  String? callUno(String pid) {
+    if (winner != null) return 'game_over';
+    if (unoRisk != pid) return 'no_uno';
+    unoRisk = null;
+    events.add({'t': 'uno', 'pid': pid});
+    return null;
+  }
+
+  String? catchUno(String by) {
+    if (winner != null) return 'game_over';
+    final catcher = _byId(by);
+    final target = unoRisk;
+    if (catcher == null || catcher.out || target == null || target == by) {
+      return 'no_catch';
+    }
+    final victim = _byId(target);
+    unoRisk = null;
+    if (victim == null) return 'no_catch';
+    _drawCards(victim, 2);
+    events.add({'t': 'uno_catch', 'pid': target, 'by': by, 'n': 2});
+    _checkMercy();
     return null;
   }
 
@@ -355,11 +441,16 @@ class UnoEngine {
     final myTurn = winner == null && players[turn].id == pid;
     return GameView(
       seats: players
-          .map((p) => Seat(pid: p.id, count: p.hand.length, out: p.out))
+          .map((p) => Seat(
+                pid: p.id,
+                count: p.hand.length,
+                out: p.out,
+                score: scores[p.id] ?? 0,
+              ))
           .toList(),
       hand: mine,
       playable: myTurn
-          ? mine.where((c) => canPlay(c)).map((c) => c.id).toSet()
+          ? mine.where((c) => _isPlayable(c)).map((c) => c.id).toSet()
           : <int>{},
       top: topCard,
       color: color,
@@ -369,6 +460,10 @@ class UnoEngine {
       drawCount: drawPile.length,
       drewThisTurn: drewThisTurn,
       winner: winner,
+      round: round,
+      gain: roundGain,
+      matchWinner: matchWinner,
+      unoPid: winner == null ? unoRisk : null,
     );
   }
 }

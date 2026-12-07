@@ -64,7 +64,12 @@ class LocalGame extends GameSession {
 
   void start() {
     _timer?.cancel();
-    _engine = UnoEngine(_ids, _rng);
+    final prev = _engine;
+    final carry = (prev != null && prev.winner != null && prev.matchWinner == null)
+        ? Map<String, int>.of(prev.scores)
+        : null;
+    final round = (carry != null && prev != null) ? prev.round + 1 : 1;
+    _engine = UnoEngine(_ids, _rng, carry: carry, round: round);
     _publish();
   }
 
@@ -81,6 +86,12 @@ class LocalGame extends GameSession {
 
   @override
   void pass() => _humanAction((e) => e.pass(humanId));
+
+  @override
+  void callUno() => _humanAction((e) => e.callUno(humanId));
+
+  @override
+  void catchUno() => _humanAction((e) => e.catchUno(humanId));
 
   void _humanAction(String? Function(UnoEngine e) action) {
     final e = _engine;
@@ -115,6 +126,10 @@ class LocalGame extends GameSession {
         _toasts.add('$who menarik ${ev['n']} kartu');
       } else if (t == 'draw' && id != humanId) {
         _toasts.add('$who menarik kartu');
+      } else if (t == 'uno') {
+        _toasts.add('$who: UNO!');
+      } else if (t == 'uno_catch') {
+        _toasts.add('$who lupa UNO, menarik ${ev['n']} kartu');
       }
     }
   }
@@ -125,7 +140,8 @@ class LocalGame extends GameSession {
     if (e == null || _closed || e.winner != null) return;
     if (e.players[e.turn].id == humanId) return;
     final humanOut = e.players.first.out;
-    final ms = humanOut ? 250 : settings.botDelayMs;
+    var ms = humanOut ? 250 : settings.botDelayMs;
+    if (e.unoRisk != null) ms += 1500;
     _timer = Timer(Duration(milliseconds: ms), _botStep);
   }
 
@@ -134,8 +150,16 @@ class LocalGame extends GameSession {
     if (e == null || _closed || e.winner != null) return;
     final cur = e.players[e.turn].id;
     if (cur == humanId) return;
-    final a = _brain.decide(e.view(cur), cur);
     e.events.clear();
+    final risk = e.unoRisk;
+    if (risk != null && risk != cur && _rng.nextDouble() < 0.7) {
+      e.catchUno(cur);
+      if (e.winner != null) {
+        _publish();
+        return;
+      }
+    }
+    final a = _brain.decide(e.view(cur), cur);
     String? err;
     switch (a.kind) {
       case 'play':
@@ -149,6 +173,7 @@ class LocalGame extends GameSession {
     }
     if (err != null) err = e.draw(cur);
     if (err != null) e.pass(cur);
+    if (e.unoRisk == cur && _rng.nextDouble() < 0.85) e.callUno(cur);
     _publish();
   }
 
