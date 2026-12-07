@@ -327,4 +327,3 @@ module.exports = {
   pass,
   viewFor
 };
-      
