@@ -257,7 +257,9 @@ class GameClient extends GameSession {
       if (e is! Map) continue;
       final t = e['t'];
       final who = e['pid'] is String ? nameOf(e['pid'] as String) : 'Pemain';
-      if (t == 'mercy') {
+      if (t == 'timeout') {
+        _toasts.add('$who waktu habis');
+      } else if (t == 'mercy') {
         _toasts.add('$who gugur');
       } else if (t == 'penalty') {
         _toasts.add('$who tarik ${e['n']}');

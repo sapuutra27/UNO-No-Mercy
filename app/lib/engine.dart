@@ -8,6 +8,7 @@ const int handSize = 7;
 const int numberCopies = 2;
 const int targetScore = 1000;
 const int mercyBonus = 250;
+const int turnLimitMs = 20000;
 
 int cardPoints(UnoCard c) {
   if (c.type == 'num') return c.value;
@@ -63,6 +64,8 @@ class UnoEngine {
   String? unoRisk;
   int? drawnId;
   int roundGain = 0;
+  int turnSeq = 0;
+  DateTime _deadline = DateTime.now();
   final int round;
   final Map<String, int> scores;
   final List<Map<String, dynamic>> events = [];
@@ -88,6 +91,18 @@ class UnoEngine {
     }
     discard.add(first);
     color = first.color;
+    _restartTimer();
+  }
+
+  void _restartTimer() {
+    turnSeq++;
+    _deadline = DateTime.now().add(const Duration(milliseconds: turnLimitMs));
+  }
+
+  int get turnLeftMs {
+    if (winner != null) return 0;
+    final d = _deadline.difference(DateTime.now()).inMilliseconds;
+    return d < 0 ? 0 : d;
   }
 
   static List<UnoCard> buildDeck() {
@@ -166,6 +181,7 @@ class UnoEngine {
     turn = _nextIndex(turn, steps);
     drewThisTurn = false;
     drawnId = null;
+    _restartTimer();
   }
 
   EnginePlayer? _byId(String id) {
@@ -207,6 +223,7 @@ class UnoEngine {
       turn = _nextIndex(turn, 1);
       drewThisTurn = false;
       drawnId = null;
+      _restartTimer();
     }
   }
 
@@ -387,6 +404,22 @@ class UnoEngine {
       return null;
     }
     drewThisTurn = true;
+    _restartTimer();
+    return null;
+  }
+
+  String? timeout() {
+    if (winner != null) return 'game_over';
+    final id = players[turn].id;
+    events.add({'t': 'timeout', 'pid': id});
+    if (!drewThisTurn) {
+      final err = draw(id);
+      if (err != null) return err;
+      if (winner != null) return null;
+    }
+    if (drewThisTurn && winner == null && players[turn].id == id) {
+      _advance(1);
+    }
     return null;
   }
 
@@ -464,6 +497,9 @@ class UnoEngine {
       gain: roundGain,
       matchWinner: matchWinner,
       unoPid: winner == null ? unoRisk : null,
+      turnMs: winner == null ? turnLimitMs : 0,
+      turnLeft: turnLeftMs,
+      turnSeq: turnSeq,
     );
   }
 }

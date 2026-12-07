@@ -59,6 +59,9 @@ class GameView {
   final int gain;
   final String? matchWinner;
   final String? unoPid;
+  final int turnMs;
+  final int turnLeft;
+  final int turnSeq;
 
   const GameView({
     required this.seats,
@@ -76,6 +79,9 @@ class GameView {
     this.gain = 0,
     this.matchWinner,
     this.unoPid,
+    this.turnMs = 0,
+    this.turnLeft = 0,
+    this.turnSeq = 0,
   });
 
   factory GameView.fromJson(Map<String, dynamic> j) => GameView(
@@ -98,6 +104,9 @@ class GameView {
         gain: (j['gain'] as num?)?.toInt() ?? 0,
         matchWinner: j['matchWinner'] as String?,
         unoPid: j['unoPid'] as String?,
+        turnMs: (j['turnMs'] as num?)?.toInt() ?? 0,
+        turnLeft: (j['turnLeft'] as num?)?.toInt() ?? 0,
+        turnSeq: (j['turnSeq'] as num?)?.toInt() ?? 0,
       );
 }
 

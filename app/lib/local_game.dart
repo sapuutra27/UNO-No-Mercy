@@ -29,6 +29,7 @@ class LocalGame extends GameSession {
   UnoEngine? _engine;
   GameView? _state;
   Timer? _timer;
+  Timer? _turnTimer;
   bool _closed = false;
 
   LocalGame({
@@ -113,6 +114,26 @@ class LocalGame extends GameSession {
     e.events.clear();
     notifyListeners();
     _schedule();
+    _armTurn();
+  }
+
+  void _armTurn() {
+    _turnTimer?.cancel();
+    final e = _engine;
+    if (e == null || _closed || e.winner != null) return;
+    _turnTimer = Timer(Duration(milliseconds: e.turnLeftMs + 50), _onTurnTimeout);
+  }
+
+  void _onTurnTimeout() {
+    final e = _engine;
+    if (e == null || _closed || e.winner != null) return;
+    if (e.turnLeftMs > 0) {
+      _armTurn();
+      return;
+    }
+    e.events.clear();
+    e.timeout();
+    _publish();
   }
 
   void _handleEvents(List<Map<String, dynamic>> events) {
@@ -120,7 +141,9 @@ class LocalGame extends GameSession {
       final t = ev['t'];
       final id = ev['pid'] as String? ?? '';
       final who = nameOf(id);
-      if (t == 'mercy') {
+      if (t == 'timeout') {
+        _toasts.add('$who waktu habis');
+      } else if (t == 'mercy') {
         _toasts.add('$who gugur');
       } else if (t == 'penalty') {
         _toasts.add('$who tarik ${ev['n']}');
@@ -181,6 +204,7 @@ class LocalGame extends GameSession {
   Future<void> leave() async {
     _closed = true;
     _timer?.cancel();
+    _turnTimer?.cancel();
     onExit();
   }
 
@@ -188,6 +212,7 @@ class LocalGame extends GameSession {
   void dispose() {
     _closed = true;
     _timer?.cancel();
+    _turnTimer?.cancel();
     _toasts.close();
     super.dispose();
   }

@@ -20,6 +20,7 @@ class _Room {
   String? host;
   final Map<String, _Member> members = {};
   UnoEngine? game;
+  Timer? turnTimer;
   int lastActive = DateTime.now().millisecondsSinceEpoch;
 
   _Room(this.code);
@@ -69,6 +70,9 @@ class HostServer {
     _ctx.clear();
     for (final ws in socks) {
       unawaited(ws.close().catchError((Object _) {}));
+    }
+    for (final r in _rooms.values) {
+      r.turnTimer?.cancel();
     }
     _rooms.clear();
     final s = _http;
@@ -251,6 +255,9 @@ class HostServer {
       'gain': v.gain,
       'matchWinner': v.matchWinner,
       'unoPid': v.unoPid,
+      'turnMs': v.turnMs,
+      'turnLeft': v.turnLeft,
+      'turnSeq': v.turnSeq,
     };
   }
 
@@ -266,6 +273,23 @@ class HostServer {
         'events': events,
       });
     }
+    _armTurn(room);
+  }
+
+  void _armTurn(_Room room) {
+    room.turnTimer?.cancel();
+    room.turnTimer = null;
+    final g = room.game;
+    if (g == null || g.winner != null) return;
+    room.turnTimer = Timer(Duration(milliseconds: g.turnLeftMs + 50), () {
+      if (!identical(room.game, g) || g.winner != null) return;
+      if (g.turnLeftMs > 0) {
+        _armTurn(room);
+        return;
+      }
+      g.timeout();
+      _broadcastState(room);
+    });
   }
 
   void _attach(WebSocket ws, _Room room, _Member member) {
@@ -306,6 +330,7 @@ class HostServer {
       }
     }
     if (room.members.isEmpty) {
+      room.turnTimer?.cancel();
       _rooms.remove(room.code);
     } else {
       _broadcastRoom(room);
@@ -452,7 +477,9 @@ class HostServer {
     final now = DateTime.now().millisecondsSinceEpoch;
     _rooms.removeWhere((_, room) {
       final anyOnline = room.members.values.any((m) => m.ws != null);
-      return !anyOnline && now - room.lastActive > roomIdleMs;
+      final drop = !anyOnline && now - room.lastActive > roomIdleMs;
+      if (drop) room.turnTimer?.cancel();
+      return drop;
     });
   }
 }
