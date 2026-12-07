@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'host_server.dart';
 import 'local_game.dart';
 import 'net.dart';
 import 'settings.dart';
@@ -81,8 +82,67 @@ class RootScreen extends StatefulWidget {
 class _RootScreenState extends State<RootScreen> {
   final List<AppPage> _stack = [AppPage.menu];
   LocalGame? _local;
+  HostServer? _host;
+  bool _hostSawRoom = false;
+  String? _prevServer;
+  List<String>? _hostAddrs;
 
   GameClient get _c => widget.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_onClient);
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_onClient);
+    _host?.stop();
+    super.dispose();
+  }
+
+  void _onClient() {
+    if (_host == null) return;
+    if (_c.room != null) {
+      _hostSawRoom = true;
+      return;
+    }
+    if (_hostSawRoom && !_c.reconnecting) _stopHost();
+  }
+
+  Future<String?> _startHost(String name) async {
+    final h = HostServer();
+    final port = await h.start();
+    if (port == null) {
+      return 'Tidak bisa memulai server di HP ini (port 8080-8089 terpakai).';
+    }
+    _host = h;
+    _hostSawRoom = false;
+    _prevServer = _c.serverUrl;
+    await _c.saveSettings(name, _c.serverUrl);
+    _c.serverUrl = 'ws://127.0.0.1:$port';
+    final addrs = await h.addresses();
+    if (mounted) setState(() => _hostAddrs = addrs);
+    final ok = await _c.create();
+    if (!ok) {
+      await _stopHost();
+      return errorText('connect_failed');
+    }
+    return null;
+  }
+
+  Future<void> _stopHost() async {
+    final h = _host;
+    if (h == null) return;
+    _host = null;
+    _hostSawRoom = false;
+    final prev = _prevServer;
+    if (prev != null) _c.serverUrl = prev;
+    _prevServer = null;
+    if (mounted) setState(() => _hostAddrs = null);
+    await h.stop();
+  }
 
   void _go(AppPage p) => setState(() => _stack.add(p));
 
@@ -150,7 +210,10 @@ class _RootScreenState extends State<RootScreen> {
       return;
     }
     if (_c.room != null) {
-      if (await _confirm('Keluar room', 'Kamu akan keluar dari room ini.', 'Keluar')) {
+      final body = _host != null
+          ? 'Server di HP ini akan berhenti dan semua pemain terputus.'
+          : 'Kamu akan keluar dari room ini.';
+      if (await _confirm('Keluar room', body, 'Keluar')) {
         await _c.leave();
       }
       return;
@@ -190,7 +253,7 @@ class _RootScreenState extends State<RootScreen> {
           onBack: _pop,
         );
       case AppPage.multi:
-        return HomeScreen(client: _c, onBack: _pop);
+        return HomeScreen(client: _c, onBack: _pop, onHost: _startHost);
       case AppPage.options:
         return OptionsScreen(settings: widget.settings, onBack: _pop);
       case AppPage.credits:
@@ -214,7 +277,7 @@ class _RootScreenState extends State<RootScreen> {
     if (room.started && _c.state != null && !_c.showLobby) {
       return TableScreen(client: _c, settings: widget.settings);
     }
-    return LobbyScreen(client: _c);
+    return LobbyScreen(client: _c, hostAddresses: _hostAddrs);
   }
 
   @override

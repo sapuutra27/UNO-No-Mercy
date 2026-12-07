@@ -40,11 +40,33 @@ String errorText(String code) {
       return 'Pilih warna dulu.';
     case 'target_required':
       return 'Pilih pemain tujuan dulu.';
+    case 'already_in_room':
+      return 'Kamu sudah ada di room.';
     case 'server_busy':
       return 'Server sedang penuh, coba lagi.';
     default:
       return 'Terjadi kesalahan ($code).';
   }
+}
+
+String normalizeServerUrl(String raw) {
+  var s = raw.trim();
+  if (s.isEmpty) return s;
+  if (s.startsWith('https://')) {
+    s = 'wss://${s.substring(8)}';
+  } else if (s.startsWith('http://')) {
+    s = 'ws://${s.substring(7)}';
+  } else if (!s.startsWith('ws://') && !s.startsWith('wss://')) {
+    s = 'ws://$s';
+  }
+  final uri = Uri.tryParse(s);
+  if (uri != null &&
+      uri.scheme == 'ws' &&
+      !uri.hasPort &&
+      RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(uri.host)) {
+    return uri.replace(port: 8080).toString();
+  }
+  return s;
 }
 
 class GameClient extends GameSession {
@@ -120,7 +142,7 @@ class GameClient extends GameSession {
     error = null;
     notifyListeners();
     try {
-      final ch = WebSocketChannel.connect(Uri.parse(serverUrl.trim()));
+      final ch = WebSocketChannel.connect(Uri.parse(normalizeServerUrl(serverUrl)));
       await ch.ready.timeout(const Duration(seconds: 60));
       _channel = ch;
       _sub = ch.stream.listen(
