@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'engine.dart';
+import 'log.dart';
 import 'models.dart';
 
 class _Member {
@@ -57,9 +58,13 @@ class HostServer {
         port = p;
         s.listen(_onRequest, onError: (Object _) {});
         _sweeper = Timer.periodic(const Duration(seconds: 30), (_) => _sweep());
+        AppLog.i('host', 'server berjalan di port $p');
         return p;
-      } catch (_) {}
+      } catch (e) {
+        AppLog.w('host', 'port $p tidak bisa dipakai: $e');
+      }
     }
+    AppLog.e('host', 'semua port $basePort-${basePort + 9} gagal');
     return null;
   }
 
@@ -115,7 +120,9 @@ class HostServer {
         req.response.write('unomercy-host ok');
         await req.response.close();
       }
-    } catch (_) {}
+    } catch (e, st) {
+      AppLog.e('host', 'request gagal', e, st);
+    }
   }
 
   void _onSocket(WebSocket ws) {
@@ -133,7 +140,8 @@ class HostServer {
         if (msg == null) return;
         try {
           _handle(ws, msg);
-        } catch (_) {
+        } catch (e, st) {
+          AppLog.e('host', 'handler error pada pesan ${msg['t']}', e, st);
           _fail(ws, 'internal');
         }
       },

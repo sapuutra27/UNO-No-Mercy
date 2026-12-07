@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'audio.dart';
 import 'host_server.dart';
 import 'local_game.dart';
+import 'log.dart';
 import 'net.dart';
 import 'settings.dart';
 import 'screens/credits.dart';
@@ -14,9 +18,23 @@ import 'screens/options.dart';
 import 'screens/single_setup.dart';
 import 'screens/table.dart';
 
-void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const UnoApp());
+Future<void> main() async {
+  await runZonedGuarded<Future<void>>(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    await AppLog.init();
+    AppLog.i('app', 'UNO No Mercy start');
+    FlutterError.onError = (details) {
+      AppLog.e('flutter', details.exceptionAsString(), null, details.stack);
+      FlutterError.presentError(details);
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      AppLog.e('platform', 'error tak tertangani', error, stack);
+      return true;
+    };
+    runApp(const UnoApp());
+  }, (error, stack) {
+    AppLog.e('zone', 'error tak tertangani', error, stack);
+  });
 }
 
 class UnoApp extends StatefulWidget {
@@ -37,7 +55,9 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
     settings.addListener(_syncAudio);
     settings.load();
     client.load();
-    Sfx.instance.init().then((_) => _syncAudio());
+    Sfx.instance.init().then((_) => _syncAudio()).catchError((Object e, StackTrace st) {
+      AppLog.e('audio', 'init gagal', e, st);
+    });
   }
 
   void _syncAudio() {
@@ -51,12 +71,13 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    AppLog.i('app', 'lifecycle: ${state.name}');
     if (state == AppLifecycleState.resumed) {
       Sfx.instance.resume();
     } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
       Sfx.instance.pause();
+      AppLog.flush();
     }
   }
 
@@ -141,6 +162,7 @@ class _RootScreenState extends State<RootScreen> {
     final h = HostServer();
     final port = await h.start();
     if (port == null) {
+      AppLog.e('host', 'start host gagal');
       return 'Tidak bisa memulai server di HP ini (port 8080-8089 terpakai).';
     }
     _host = h;
@@ -170,7 +192,10 @@ class _RootScreenState extends State<RootScreen> {
     await h.stop();
   }
 
-  void _go(AppPage p) => setState(() => _stack.add(p));
+  void _go(AppPage p) {
+    AppLog.i('nav', 'buka ${p.name}');
+    setState(() => _stack.add(p));
+  }
 
   void _pop() {
     if (_stack.length > 1) setState(() => _stack.removeLast());
@@ -184,6 +209,7 @@ class _RootScreenState extends State<RootScreen> {
       bots: bots,
       onExit: _closeLocal,
     );
+    AppLog.i('game', 'mulai single player, bot=$bots');
     game.start();
     setState(() => _local = game);
   }

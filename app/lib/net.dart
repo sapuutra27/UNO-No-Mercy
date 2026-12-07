@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'log.dart';
 import 'models.dart';
 import 'session.dart';
 
@@ -154,12 +155,16 @@ class GameClient extends GameSession {
       _sub = ch.stream.listen(
         _onData,
         onDone: _onClosed,
-        onError: (Object _) => _onClosed(),
+        onError: (Object e) {
+          AppLog.e('net', 'socket error', e);
+          _onClosed();
+        },
       );
       connecting = false;
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (e, st) {
+      AppLog.e('net', 'connect gagal ke $serverUrl', e, st);
       connecting = false;
       error = 'connect_failed';
       notifyListeners();
@@ -248,7 +253,9 @@ class GameClient extends GameSession {
           return;
       }
       notifyListeners();
-    } catch (_) {}
+    } catch (e, st) {
+      AppLog.e('net', 'gagal memproses pesan server', e, st);
+    }
   }
 
   void _handleEvents(dynamic events) {
