@@ -1,0 +1,374 @@
+import 'dart:math';
+
+import 'models.dart';
+
+const List<String> unoColors = ['R', 'Y', 'G', 'B'];
+const int mercyLimit = 25;
+const int handSize = 7;
+const int numberCopies = 2;
+
+const Map<String, int> drawValue = {
+  'draw2': 2,
+  'draw4': 4,
+  'wrev4': 4,
+  'wdraw6': 6,
+  'wdraw10': 10,
+};
+
+const Map<String, int> perColorCounts = {
+  'skip': 3,
+  'skipall': 2,
+  'reverse': 3,
+  'draw2': 3,
+  'draw4': 2,
+  'discardall': 3,
+};
+
+const Map<String, int> wildCounts = {
+  'wrev4': 8,
+  'wdraw6': 4,
+  'wdraw10': 4,
+  'roulette': 8,
+};
+
+class EnginePlayer {
+  final String id;
+  List<UnoCard> hand = [];
+  bool out = false;
+
+  EnginePlayer(this.id);
+}
+
+class UnoEngine {
+  final Random rng;
+  final List<EnginePlayer> players;
+  List<UnoCard> drawPile;
+  List<UnoCard> discard = [];
+  int turn = 0;
+  int dir = 1;
+  String color = 'R';
+  int pending = 0;
+  int pendingMin = 0;
+  bool drewThisTurn = false;
+  String? winner;
+  final List<Map<String, dynamic>> events = [];
+
+  UnoEngine(List<String> ids, Random random)
+      : rng = random,
+        players = ids.map((id) => EnginePlayer(id)).toList(),
+        drawPile = _shuffled(buildDeck(), random) {
+    for (var i = 0; i < handSize; i++) {
+      for (final p in players) {
+        _drawCards(p, 1);
+      }
+    }
+    var first = drawPile.removeLast();
+    while (first.type != 'num') {
+      drawPile.insert(0, first);
+      first = drawPile.removeLast();
+    }
+    discard.add(first);
+    color = first.color;
+  }
+
+  static List<UnoCard> buildDeck() {
+    final deck = <UnoCard>[];
+    var id = 0;
+    for (final c in unoColors) {
+      for (var v = 0; v <= 9; v++) {
+        for (var i = 0; i < numberCopies; i++) {
+          deck.add(UnoCard(id: id++, color: c, type: 'num', value: v));
+        }
+      }
+      perColorCounts.forEach((type, count) {
+        for (var i = 0; i < count; i++) {
+          deck.add(UnoCard(id: id++, color: c, type: type, value: -1));
+        }
+      });
+    }
+    wildCounts.forEach((type, count) {
+      for (var i = 0; i < count; i++) {
+        deck.add(UnoCard(id: id++, color: 'W', type: type, value: -1));
+      }
+    });
+    return deck;
+  }
+
+  static List<UnoCard> _shuffled(List<UnoCard> a, Random r) {
+    for (var i = a.length - 1; i > 0; i--) {
+      final j = r.nextInt(i + 1);
+      final t = a[i];
+      a[i] = a[j];
+      a[j] = t;
+    }
+    return a;
+  }
+
+  UnoCard get topCard => discard.last;
+
+  List<EnginePlayer> get active => players.where((p) => !p.out).toList();
+
+  int get totalCards {
+    var n = drawPile.length + discard.length;
+    for (final p in players) {
+      n += p.hand.length;
+    }
+    return n;
+  }
+
+  void _ensureDraw() {
+    if (drawPile.isNotEmpty) return;
+    if (discard.length <= 1) return;
+    final top = discard.removeLast();
+    drawPile = _shuffled(discard, rng);
+    discard = [top];
+  }
+
+  void _drawCards(EnginePlayer p, int n) {
+    for (var i = 0; i < n; i++) {
+      _ensureDraw();
+      if (drawPile.isEmpty) break;
+      p.hand.add(drawPile.removeLast());
+    }
+  }
+
+  int _nextIndex(int from, int steps) {
+    var idx = from;
+    final n = players.length;
+    for (var k = 0; k < steps; k++) {
+      do {
+        idx = (idx + dir + n) % n;
+      } while (players[idx].out);
+    }
+    return idx;
+  }
+
+  void _advance(int steps) {
+    turn = _nextIndex(turn, steps);
+    drewThisTurn = false;
+  }
+
+  void _checkMercy() {
+    for (final p in players) {
+      if (!p.out && p.hand.length >= mercyLimit) {
+        p.out = true;
+        drawPile.insertAll(0, p.hand);
+        p.hand = [];
+        events.add({'t': 'mercy', 'pid': p.id});
+      }
+    }
+    final alive = active;
+    if (alive.length == 1 && winner == null) {
+      winner = alive.first.id;
+      events.add({'t': 'win', 'pid': winner});
+    }
+    if (players[turn].out && winner == null) {
+      turn = _nextIndex(turn, 1);
+      drewThisTurn = false;
+    }
+  }
+
+  bool canPlay(UnoCard card) {
+    if (pending > 0) {
+      final v = drawValue[card.type];
+      return v != null && v >= pendingMin;
+    }
+    if (card.color == 'W') return true;
+    if (card.color == color) return true;
+    final top = topCard;
+    if (card.type == 'num') return top.type == 'num' && top.value == card.value;
+    return top.type == card.type;
+  }
+
+  void _rotateHands() {
+    final order = <int>[];
+    var idx = turn;
+    do {
+      order.add(idx);
+      idx = _nextIndex(idx, 1);
+    } while (idx != turn);
+    final hands = order.map((i) => players[i].hand).toList();
+    for (var k = 0; k < order.length; k++) {
+      players[order[(k + 1) % order.length]].hand = hands[k];
+    }
+  }
+
+  void _applyDraw(UnoCard card) {
+    final v = drawValue[card.type] ?? 0;
+    pending += v;
+    pendingMin = v;
+  }
+
+  String? play(String pid, int cardId, {String? chosen, String? target}) {
+    if (winner != null) return 'game_over';
+    final me = players[turn];
+    if (me.id != pid) return 'not_your_turn';
+    final pos = me.hand.indexWhere((c) => c.id == cardId);
+    if (pos < 0) return 'no_such_card';
+    final card = me.hand[pos];
+    if (!canPlay(card)) return 'illegal_card';
+    if (card.color == 'W' && !unoColors.contains(chosen)) return 'color_required';
+    EnginePlayer? tgt;
+    if (card.isSeven) {
+      for (final p in players) {
+        if (p.id == target && !p.out && p.id != pid) {
+          tgt = p;
+          break;
+        }
+      }
+      if (tgt == null && active.length > 1) return 'target_required';
+    }
+
+    me.hand.removeAt(pos);
+    discard.add(card);
+    color = card.color == 'W' ? chosen! : card.color;
+    events.add({'t': 'play', 'pid': pid, 'card': card.id});
+
+    final alive = active.length;
+    var steps = 1;
+
+    switch (card.type) {
+      case 'num':
+        if (card.value == 0) _rotateHands();
+        if (card.value == 7 && tgt != null) {
+          final tmp = me.hand;
+          me.hand = tgt.hand;
+          tgt.hand = tmp;
+        }
+        break;
+      case 'skip':
+        steps = 2;
+        break;
+      case 'skipall':
+        steps = 0;
+        break;
+      case 'reverse':
+        dir = -dir;
+        if (alive == 2) steps = 2;
+        break;
+      case 'draw2':
+      case 'draw4':
+      case 'wdraw6':
+      case 'wdraw10':
+        _applyDraw(card);
+        break;
+      case 'wrev4':
+        dir = -dir;
+        _applyDraw(card);
+        break;
+      case 'discardall':
+        final keep = <UnoCard>[];
+        for (final c in me.hand) {
+          if (c.color == card.color) {
+            discard.insert(discard.length - 1, c);
+          } else {
+            keep.add(c);
+          }
+        }
+        me.hand = keep;
+        break;
+      case 'roulette':
+        final victim = players[_nextIndex(turn, 1)];
+        var guard = 0;
+        while (guard++ < 500) {
+          _ensureDraw();
+          if (drawPile.isEmpty) break;
+          final c = drawPile.removeLast();
+          victim.hand.add(c);
+          if (c.color == color) break;
+        }
+        steps = 2;
+        break;
+    }
+
+    if (me.hand.isEmpty && !me.out) {
+      winner = me.id;
+      events.add({'t': 'win', 'pid': me.id});
+      return null;
+    }
+
+    _checkMercy();
+    if (winner != null) return null;
+    _advance(steps);
+    return null;
+  }
+
+  String? draw(String pid) {
+    if (winner != null) return 'game_over';
+    final me = players[turn];
+    if (me.id != pid) return 'not_your_turn';
+    if (drewThisTurn) return 'already_drew';
+
+    if (pending > 0) {
+      final n = pending;
+      _drawCards(me, n);
+      events.add({'t': 'penalty', 'pid': pid, 'n': n});
+      pending = 0;
+      pendingMin = 0;
+      _checkMercy();
+      if (winner != null) return null;
+      _advance(1);
+      return null;
+    }
+
+    var found = false;
+    var guard = 0;
+    while (guard++ < 500) {
+      _ensureDraw();
+      if (drawPile.isEmpty) break;
+      final c = drawPile.removeLast();
+      me.hand.add(c);
+      if (canPlay(c)) {
+        found = true;
+        break;
+      }
+    }
+    events.add({'t': 'draw', 'pid': pid});
+    _checkMercy();
+    if (winner != null) return null;
+    if (me.out || !found) {
+      _advance(1);
+      return null;
+    }
+    drewThisTurn = true;
+    return null;
+  }
+
+  String? pass(String pid) {
+    if (winner != null) return 'game_over';
+    final me = players[turn];
+    if (me.id != pid) return 'not_your_turn';
+    if (!drewThisTurn) return 'draw_first';
+    _advance(1);
+    return null;
+  }
+
+  GameView view(String pid) {
+    EnginePlayer? me;
+    for (final p in players) {
+      if (p.id == pid) {
+        me = p;
+        break;
+      }
+    }
+    final mine = me == null ? <UnoCard>[] : List<UnoCard>.of(me.hand);
+    final myTurn = winner == null && players[turn].id == pid;
+    return GameView(
+      seats: players
+          .map((p) => Seat(pid: p.id, count: p.hand.length, out: p.out))
+          .toList(),
+      hand: mine,
+      playable: myTurn
+          ? mine.where((c) => canPlay(c)).map((c) => c.id).toSet()
+          : <int>{},
+      top: topCard,
+      color: color,
+      turn: players[turn].id,
+      dir: dir,
+      pending: pending,
+      drawCount: drawPile.length,
+      drewThisTurn: drewThisTurn,
+      winner: winner,
+    );
+  }
+}

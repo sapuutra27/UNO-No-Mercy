@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'models.dart';
+import 'session.dart';
 
 String errorText(String code) {
   switch (code) {
@@ -31,6 +32,14 @@ String errorText(String code) {
       return 'Tarik kartu dulu.';
     case 'already_drew':
       return 'Kamu sudah menarik kartu.';
+    case 'game_over':
+      return 'Permainan sudah selesai.';
+    case 'no_such_card':
+      return 'Kartu tidak ditemukan.';
+    case 'color_required':
+      return 'Pilih warna dulu.';
+    case 'target_required':
+      return 'Pilih pemain tujuan dulu.';
     case 'server_busy':
       return 'Server sedang penuh, coba lagi.';
     default:
@@ -38,7 +47,7 @@ String errorText(String code) {
   }
 }
 
-class GameClient extends ChangeNotifier {
+class GameClient extends GameSession {
   static const String defaultServer = 'wss://ganti-dengan-server-kamu.onrender.com';
 
   WebSocketChannel? _channel;
@@ -61,7 +70,11 @@ class GameClient extends ChangeNotifier {
   bool reconnecting = false;
   bool showLobby = false;
 
+  @override
   Stream<String> get toasts => _toasts.stream;
+
+  @override
+  bool get isLocal => false;
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -83,6 +96,7 @@ class GameClient extends ChangeNotifier {
     await _prefs?.setString('server', serverUrl);
   }
 
+  @override
   String nameOf(String id) {
     final members = room?.members ?? const <Member>[];
     for (final m in members) {
@@ -248,6 +262,7 @@ class GameClient extends ChangeNotifier {
 
   void start() => _send({'t': 'start'});
 
+  @override
   void play(UnoCard card, {String? color, String? target}) {
     _send({
       't': 'play',
@@ -257,15 +272,21 @@ class GameClient extends ChangeNotifier {
     });
   }
 
+  @override
   void draw() => _send({'t': 'draw'});
 
+  @override
   void pass() => _send({'t': 'pass'});
+
+  @override
+  void playAgain() => showBackToLobby();
 
   void showBackToLobby() {
     showLobby = true;
     notifyListeners();
   }
 
+  @override
   Future<void> leave() async {
     _send({'t': 'leave'});
     await cancelSession();
