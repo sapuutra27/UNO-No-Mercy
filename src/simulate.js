@@ -28,9 +28,18 @@ function runGame(seed, count) {
     const pid = s.players[s.turn].id;
     const v = g.viewFor(s, pid);
     let r;
+    if (s.unoRisk !== null && s.unoRisk !== pid && rng() < 0.5) {
+      const rc = g.catchUno(s, pid);
+      if (rc.error) throw new Error('seed ' + seed + ' catch error ' + rc.error);
+      if (total(s) !== expected) throw new Error('seed ' + seed + ' kartu hilang setelah catch');
+      if (s.winner !== null) break;
+    } else if (s.unoRisk === pid && rng() < 0.5) {
+      const ru = g.callUno(s, pid);
+      if (ru.error) throw new Error('seed ' + seed + ' uno error ' + ru.error);
+    }
     if (v.drewThisTurn && v.playable.length === 0) {
       r = g.pass(s, pid);
-    } else if (v.playable.length > 0 && rng() < 0.9) {
+    } else if (v.playable.length > 0 && (v.drewThisTurn || rng() < 0.9)) {
       const pickId = v.playable[Math.floor(rng() * v.playable.length)];
       const card = v.hand.find((c) => c.id === pickId);
       const others = s.players.filter((p) => !p.out && p.id !== pid);
@@ -38,13 +47,21 @@ function runGame(seed, count) {
         color: g.COLORS[Math.floor(rng() * 4)],
         target: others.length ? others[Math.floor(rng() * others.length)].id : undefined
       });
-    } else if (v.drewThisTurn) {
-      r = g.pass(s, pid);
     } else {
       r = g.draw(s, pid);
     }
     if (r.error) throw new Error('seed ' + seed + ' error ' + r.error);
     if (total(s) !== expected) throw new Error('seed ' + seed + ' kartu hilang/bertambah: ' + total(s));
+  }
+  if (s.winner !== null) {
+    let expectedGain = 0;
+    for (const p of s.players) {
+      if (p.id === s.winner) continue;
+      expectedGain += p.out ? g.MERCY_BONUS : p.hand.reduce((a, c) => a + g.cardPoints(c), 0);
+    }
+    if (s.roundGain !== expectedGain || s.scores[s.winner] !== expectedGain) {
+      throw new Error('seed ' + seed + ' skor salah');
+    }
   }
   return { done: s.winner !== null, steps };
 }

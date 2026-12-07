@@ -128,7 +128,12 @@ function handle(ws, msg) {
     if (room.game && !room.game.winner) return send(ws, { t: 'error', msg: 'already_started' });
     const online = [...room.members.values()].filter((m) => m.ws);
     if (online.length < MIN_PLAYERS) return send(ws, { t: 'error', msg: 'need_more_players' });
-    room.game = game.createGame(online.map((m) => m.pid));
+    const prev = room.game;
+    const carry = prev && prev.winner && !prev.matchWinner ? prev.scores : null;
+    room.game = game.createGame(online.map((m) => m.pid), Math.random, {
+      carry,
+      round: carry ? prev.round + 1 : 1
+    });
     for (const m of [...room.members.values()]) {
       if (!m.ws) room.members.delete(m.pid);
     }
@@ -149,6 +154,10 @@ function handle(ws, msg) {
     result = game.draw(room.game, member.pid);
   } else if (msg.t === 'pass') {
     result = game.pass(room.game, member.pid);
+  } else if (msg.t === 'uno') {
+    result = game.callUno(room.game, member.pid);
+  } else if (msg.t === 'catch') {
+    result = game.catchUno(room.game, member.pid);
   } else {
     return send(ws, { t: 'error', msg: 'unknown_action' });
   }

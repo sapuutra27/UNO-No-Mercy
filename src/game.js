@@ -1,6 +1,8 @@
 const COLORS = ['R', 'Y', 'G', 'B'];
 const MERCY_LIMIT = 25;
 const HAND_SIZE = 7;
+const TARGET_SCORE = 1000;
+const MERCY_BONUS = 250;
 const DRAW_VALUE = { draw2: 2, draw4: 4, wrev4: 4, wdraw6: 6, wdraw10: 10 };
 
 const DECK_CONFIG = {
@@ -42,6 +44,12 @@ function shuffle(arr, rng) {
   return arr;
 }
 
+function cardPoints(c) {
+  if (c.type === 'num') return c.value;
+  if (c.color === 'W') return 50;
+  return 20;
+}
+
 function topCard(s) {
   return s.discard[s.discard.length - 1];
 }
@@ -80,6 +88,21 @@ function nextIndex(s, from, steps) {
 function advance(s, steps) {
   s.turn = nextIndex(s, s.turn, steps);
   s.drewThisTurn = false;
+  s.drawnId = null;
+}
+
+function win(s, id) {
+  s.winner = id;
+  s.unoRisk = null;
+  let gain = 0;
+  for (const p of s.players) {
+    if (p.id === id) continue;
+    gain += p.out ? MERCY_BONUS : p.hand.reduce((a, c) => a + cardPoints(c), 0);
+  }
+  s.roundGain = gain;
+  s.scores[id] = (s.scores[id] || 0) + gain;
+  if (s.scores[id] >= TARGET_SCORE) s.matchWinner = id;
+  s.events.push({ t: 'win', pid: id, gain });
 }
 
 function checkMercy(s) {
@@ -92,13 +115,11 @@ function checkMercy(s) {
     }
   }
   const alive = activePlayers(s);
-  if (alive.length === 1 && s.winner === null) {
-    s.winner = alive[0].id;
-    s.events.push({ t: 'win', pid: s.winner });
-  }
+  if (alive.length === 1 && s.winner === null) win(s, alive[0].id);
   if (s.players[s.turn].out && s.winner === null) {
     s.turn = nextIndex(s, s.turn, 1);
     s.drewThisTurn = false;
+    s.drawnId = null;
   }
 }
 
@@ -114,9 +135,23 @@ function canPlay(s, card) {
   return top.type === card.type;
 }
 
-function createGame(playerIds, rng = Math.random) {
+function isPlayable(s, card) {
+  if (s.drewThisTurn && s.drawnId !== null && card.id !== s.drawnId) return false;
+  return canPlay(s, card);
+}
+
+function createGame(playerIds, rng = Math.random, opts = {}) {
+  const carry = opts.carry || {};
+  const scores = {};
+  for (const id of playerIds) scores[id] = carry[id] || 0;
   const s = {
     rng,
+    scores,
+    round: opts.round || 1,
+    matchWinner: null,
+    roundGain: 0,
+    unoRisk: null,
+    drawnId: null,
     players: playerIds.map((id) => ({ id, hand: [], out: false })),
     draw: shuffle(buildDeck(), rng),
     discard: [],
@@ -168,6 +203,7 @@ function play(s, pid, cardId, opts = {}) {
   if (pos < 0) return { error: 'no_such_card' };
   const card = me.hand[pos];
   if (!canPlay(s, card)) return { error: 'illegal_card' };
+  if (s.drewThisTurn && s.drawnId !== null && card.id !== s.drawnId) return { error: 'must_play_drawn' };
   if (card.color === 'W' && !COLORS.includes(opts.color)) return { error: 'color_required' };
   let target = null;
   if (card.type === 'num' && card.value === 7) {
@@ -175,6 +211,7 @@ function play(s, pid, cardId, opts = {}) {
     if (!target && activePlayers(s).length > 1) return { error: 'target_required' };
   }
 
+  s.unoRisk = null;
   me.hand.splice(pos, 1);
   s.discard.push(card);
   s.color = card.color === 'W' ? opts.color : card.color;
@@ -211,6 +248,7 @@ function play(s, pid, cardId, opts = {}) {
     case 'wrev4':
       s.dir = -s.dir;
       applyDraw(s, card);
+      if (alive === 2) steps = 2;
       break;
     case 'discardall': {
       const keep = [];
@@ -237,11 +275,11 @@ function play(s, pid, cardId, opts = {}) {
   }
 
   if (me.hand.length === 0 && !me.out) {
-    s.winner = me.id;
-    s.events.push({ t: 'win', pid: me.id });
+    win(s, me.id);
     return { ok: true };
   }
 
+  s.unoRisk = me.hand.length === 1 && !me.out ? me.id : null;
   checkMercy(s);
   if (s.winner !== null) return { ok: true };
   advance(s, steps);
@@ -253,6 +291,9 @@ function draw(s, pid) {
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
   if (s.drewThisTurn) return { error: 'already_drew' };
+
+  s.unoRisk = null;
+  s.drawnId = null;
 
   if (s.pending > 0) {
     drawCards(s, me, s.pending);
@@ -274,6 +315,7 @@ function draw(s, pid) {
     me.hand.push(c);
     if (canPlay(s, c)) {
       found = true;
+      s.drawnId = c.id;
       break;
     }
   }
@@ -293,7 +335,33 @@ function pass(s, pid) {
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
   if (!s.drewThisTurn) return { error: 'draw_first' };
+  if (s.drawnId !== null) {
+    const c = me.hand.find((x) => x.id === s.drawnId);
+    if (c && canPlay(s, c)) return { error: 'must_play_drawn' };
+  }
   advance(s, 1);
+  return { ok: true };
+}
+
+function callUno(s, pid) {
+  if (s.winner !== null) return { error: 'game_over' };
+  if (s.unoRisk !== pid) return { error: 'no_uno' };
+  s.unoRisk = null;
+  s.events.push({ t: 'uno', pid });
+  return { ok: true };
+}
+
+function catchUno(s, by) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const catcher = s.players.find((p) => p.id === by);
+  const targetId = s.unoRisk;
+  if (!catcher || catcher.out || targetId === null || targetId === by) return { error: 'no_catch' };
+  const victim = s.players.find((p) => p.id === targetId);
+  s.unoRisk = null;
+  if (!victim) return { error: 'no_catch' };
+  drawCards(s, victim, 2);
+  s.events.push({ t: 'uno_catch', pid: targetId, by, n: 2 });
+  checkMercy(s);
   return { ok: true };
 }
 
@@ -302,9 +370,9 @@ function viewFor(s, pid) {
   const mine = me ? me.hand : [];
   const myTurn = s.winner === null && s.players[s.turn].id === pid;
   return {
-    players: s.players.map((p) => ({ pid: p.id, count: p.hand.length, out: p.out })),
+    players: s.players.map((p) => ({ pid: p.id, count: p.hand.length, out: p.out, score: s.scores[p.id] || 0 })),
     hand: mine,
-    playable: myTurn ? mine.filter((c) => canPlay(s, c)).map((c) => c.id) : [],
+    playable: myTurn ? mine.filter((c) => isPlayable(s, c)).map((c) => c.id) : [],
     top: topCard(s),
     color: s.color,
     turn: s.players[s.turn].id,
@@ -312,18 +380,27 @@ function viewFor(s, pid) {
     pending: s.pending,
     drawCount: s.draw.length,
     drewThisTurn: s.drewThisTurn,
-    winner: s.winner
+    winner: s.winner,
+    round: s.round,
+    gain: s.roundGain,
+    matchWinner: s.matchWinner,
+    unoPid: s.winner === null ? s.unoRisk : null
   };
 }
 
 module.exports = {
   COLORS,
   MERCY_LIMIT,
+  TARGET_SCORE,
+  MERCY_BONUS,
+  cardPoints,
   buildDeck,
   createGame,
   canPlay,
   play,
   draw,
   pass,
+  callUno,
+  catchUno,
   viewFor
 };
