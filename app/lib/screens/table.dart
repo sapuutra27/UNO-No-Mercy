@@ -67,12 +67,14 @@ class _TurnBar extends StatefulWidget {
   final int leftMs;
   final int totalMs;
   final bool mine;
+  final double height;
 
   const _TurnBar({
     super.key,
     required this.leftMs,
     required this.totalMs,
     required this.mine,
+    this.height = 6,
   });
 
   @override
@@ -112,7 +114,7 @@ class _TurnBarState extends State<_TurnBar>
           borderRadius: BorderRadius.circular(3),
           child: LinearProgressIndicator(
             value: frac,
-            minHeight: 6,
+            minHeight: widget.height,
             backgroundColor: Colors.white12,
             valueColor: AlwaysStoppedAnimation<Color>(
               low
@@ -276,7 +278,7 @@ class _TableScreenState extends State<TableScreen> {
         final idx = topId % sp.count;
         from = sp.slot.cardCenter(idx, sp.count);
         fromW = sp.slot.cardWidth;
-        fromA = sp.slot.angle;
+        fromA = sp.slot.cardAngle;
         flip = true;
       }
     }
@@ -427,51 +429,81 @@ class _TableScreenState extends State<TableScreen> {
     return [...g.seats.skip(i + 1), ...g.seats.take(i)];
   }
 
-  Widget _chip(Seat s, bool active, double width) {
+  Widget _chip(Seat s, bool active, GameView g) {
     final c = widget.client;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: width,
-      height: SeatLayout.chipH,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: active ? Colors.amber : Colors.white12,
-          width: active ? 2 : 1,
-        ),
-        boxShadow: active
-            ? const [BoxShadow(color: Color(0x73FFC107), blurRadius: 12)]
-            : null,
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              c.nameOf(s.pid),
-              maxLines: 1,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: s.out ? Colors.white38 : Colors.white,
-              ),
+    final name = c.nameOf(s.pid);
+    final initial = name.isEmpty
+        ? '?'
+        : String.fromCharCodes(name.runes.take(1)).toUpperCase();
+    final heavy = !s.out && s.count >= 20;
+    final showBar = active && g.turnMs > 0 && !s.out;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
+            border: Border.all(
+              color: active
+                  ? Colors.amber
+                  : (heavy ? Colors.redAccent : Colors.white24),
+              width: active ? 2 : 1,
             ),
-            Text(
-              s.out ? 'GUGUR' : '${s.count} kartu',
-              style: TextStyle(
-                fontSize: 11,
-                color: (!s.out && s.count >= 20)
-                    ? Colors.redAccent
-                    : Colors.white70,
-              ),
-            ),
-          ],
+            boxShadow: active
+                ? const [BoxShadow(color: Color(0x73FFC107), blurRadius: 10)]
+                : null,
+          ),
+          child: s.out
+              ? const Icon(Icons.close, size: 15, color: Colors.white38)
+              : Text(
+                  initial,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: Colors.white,
+                  ),
+                ),
         ),
-      ),
+        const SizedBox(height: 2),
+        SizedBox(
+          width: 64,
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: s.out
+                  ? Colors.white38
+                  : (active ? Colors.amber : Colors.white),
+              shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
+            ),
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          height: 7,
+          child: showBar
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: _TurnBar(
+                    key: ValueKey('bot_turn_${g.turnSeq}_${s.pid}'),
+                    leftMs: g.turnLeft,
+                    totalMs: g.turnMs,
+                    mine: true,
+                    height: 4,
+                  ),
+                )
+              : null,
+        ),
+      ],
     );
   }
 
@@ -617,14 +649,17 @@ class _TableScreenState extends State<TableScreen> {
     final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
     final handH = ch + (rows - 1) * ry + raise + 6;
 
-    final blockTop = max(SeatLayout.topZone(cw), tableH * 0.30);
+    final bw = (cw * 0.55).clamp(26.0, 40.0).toDouble();
+    final hasTop = _others(g).length.isOdd;
+    final areaTop = hasTop ? SeatLayout.topZone(bw) : SeatLayout.pad;
+    final coreH = rowH + 26 + 20;
+    final blockTop = max(areaTop, areaTop + (tableH - areaTop - coreH) / 2);
     final rowC = blockTop + rowH / 2;
     final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, rowC - 11);
     _discApprox = Offset(w / 2 - tw / 2 + 150 * csc, rowC);
     _discApproxW = 96 * csc;
     final others = _others(g);
-    final sideChipW = ((w - tw) / 2 - 10).clamp(64.0, 90.0).toDouble();
-    final slots = SeatLayout.compute(w, tableH, others.length, cw, sideChipW);
+    final slots = SeatLayout.compute(w, tableH, others.length, bw);
 
     final out = <Widget>[_centerBlock(g, myTurn, csc, blockTop, rowH, w)];
     final seenNow = <String>{};
@@ -646,7 +681,13 @@ class _TableScreenState extends State<TableScreen> {
       final cnt = s.out ? 0 : s.count;
       _seatPos[s.pid] = _SeatPos(slot, cnt);
       final order = [for (var k = 0; k < cnt; k++) k];
-      if (slot.topFirst) order.sort((a, b) => b.compareTo(a));
+      final sper = slot.perRow(cnt);
+      order.sort((a, b) {
+        final ra = a ~/ sper;
+        final rb = b ~/ sper;
+        if (ra != rb) return ra - rb;
+        return slot.topFirst ? b.compareTo(a) : a.compareTo(b);
+      });
       for (final k in order) {
         final fk = 'o_${s.pid}_$k';
         out.add(FlyCard(
@@ -655,7 +696,7 @@ class _TableScreenState extends State<TableScreen> {
           from: pile,
           to: slot.cardCenter(k, cnt),
           width: slot.cardWidth,
-          angle: slot.angle,
+          angle: slot.cardAngle,
           child: UnoCardView(faceDown: true, width: slot.cardWidth),
         ));
       }
@@ -664,12 +705,13 @@ class _TableScreenState extends State<TableScreen> {
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final active = g.turn == s.pid && g.winner == null;
+      final cp = slots[i].chipAt(s.out ? 0 : s.count);
       out.add(Positioned(
-        left: slots[i].chip.dx,
-        top: slots[i].chip.dy,
+        left: cp.dx,
+        top: cp.dy,
         child: FractionalTranslation(
           translation: const Offset(-0.5, -0.5),
-          child: _chip(s, active, slots[i].chipWidth),
+          child: _chip(s, active, g),
         ),
       ));
     }
@@ -780,7 +822,7 @@ class _TableScreenState extends State<TableScreen> {
                     color: myTurn && !over ? Colors.amber : Colors.white70,
                   ),
                 ),
-                if (!over && g.turnMs > 0) ...[
+                if (!over && g.turnMs > 0 && myTurn) ...[
                   const SizedBox(height: 4),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 190),
@@ -825,8 +867,21 @@ class _TableScreenState extends State<TableScreen> {
             const SizedBox(width: 8),
           ],
           if (canDraw)
-            FilledButton(
+            OutlinedButton(
               onPressed: c.draw,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.amber,
+                side: const BorderSide(color: Colors.amber),
+                shape: const StadiumBorder(),
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               child: Text(g.pending > 0 ? 'Tarik ${g.pending}' : 'Tarik'),
             ),
         ],
