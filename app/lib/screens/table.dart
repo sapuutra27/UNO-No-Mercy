@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
+import '../widgets/fly_card.dart';
+import '../widgets/seat_layout.dart';
 import '../widgets/uno_card.dart';
 
 class TableScreen extends StatefulWidget {
@@ -115,127 +118,250 @@ class _TableScreenState extends State<TableScreen> {
     c.play(card, color: color, target: target);
   }
 
-  Widget _opponents(GameView g) {
+  List<Seat> _others(GameView g) {
+    final me = widget.client.pid;
+    final i = g.seats.indexWhere((s) => s.pid == me);
+    if (i < 0) return g.seats.where((s) => s.pid != me).toList();
+    return [...g.seats.skip(i + 1), ...g.seats.take(i)];
+  }
+
+  Widget _chip(Seat s, bool active) {
     final c = widget.client;
-    final others = g.seats.where((s) => s.pid != c.pid).toList();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        alignment: WrapAlignment.center,
-        children: others.map((s) {
-          final active = g.turn == s.pid && g.winner == null;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: active ? Colors.amber : Colors.white12,
-                width: active ? 2 : 1,
-              ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active ? Colors.amber : Colors.white12,
+          width: active ? 2 : 1,
+        ),
+        boxShadow: active
+            ? const [BoxShadow(color: Color(0x73FFC107), blurRadius: 12)]
+            : null,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            c.nameOf(s.pid),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: s.out ? Colors.white38 : Colors.white,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  c.nameOf(s.pid),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: s.out ? Colors.white38 : Colors.white,
-                  ),
-                ),
-                Text(
-                  s.out ? 'GUGUR' : '${s.count} kartu',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: (!s.out && s.count >= 20)
-                        ? Colors.redAccent
-                        : Colors.white70,
-                  ),
-                ),
-              ],
+          ),
+          Text(
+            s.out ? 'GUGUR' : '${s.count} kartu',
+            style: TextStyle(
+              fontSize: 11,
+              color: (!s.out && s.count >= 20)
+                  ? Colors.redAccent
+                  : Colors.white70,
             ),
-          );
-        }).toList(),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _center(GameView g, bool myTurn) {
+  Widget _centerBlock(
+      GameView g, bool myTurn, double csc, double cy, double w) {
     final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
-    final sc = widget.settings.cardScale;
-    return Center(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (g.pending > 0)
-              Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFB71C1C),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'Tumpukan +${g.pending}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                GestureDetector(
-                  onTap: canDraw ? widget.client.draw : null,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      UnoCardView(faceDown: true, width: 78 * sc),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${g.drawCount}',
-                        style: const TextStyle(color: Colors.white60),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 28),
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: cy - 170,
+      height: 340,
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (g.pending > 0)
                 Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: widget.settings.glow
-                        ? [
-                            BoxShadow(
-                              color: colorOf(g.color),
-                              blurRadius: 26,
-                              spreadRadius: 4,
-                            ),
-                          ]
-                        : null,
+                    color: const Color(0xFFB71C1C),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: UnoCardView(card: g.top, width: 96 * sc),
+                  child: Text(
+                    'Tumpukan +${g.pending}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
-                    size: 20),
-                const SizedBox(width: 6),
-                Text('Warna: ${colorName(g.color)}'),
-              ],
-            ),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: canDraw ? widget.client.draw : null,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        UnoCardView(faceDown: true, width: 78 * csc),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${g.drawCount}',
+                          style: const TextStyle(color: Colors.white60),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 24 * csc),
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: widget.settings.glow
+                          ? [
+                              BoxShadow(
+                                color: colorOf(g.color),
+                                blurRadius: 26,
+                                spreadRadius: 4,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 320),
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 1.25, end: 1).animate(
+                            CurvedAnimation(
+                                parent: anim, curve: Curves.easeOutCubic),
+                          ),
+                          child: child,
+                        ),
+                      ),
+                      child: UnoCardView(
+                        key: ValueKey('top_${g.top.id}'),
+                        card: g.top,
+                        width: 96 * csc,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
+                      size: 20),
+                  const SizedBox(width: 6),
+                  Text('Warna: ${colorName(g.color)}'),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  List<Widget> _scene(GameView g, bool myTurn, double w, double h) {
+    final sc = widget.settings.cardScale;
+    final base = 72 * sc;
+    const statusH = 52.0;
+    const raise = 12.0;
+    final reserve = base * 1.5 * 1.42 + raise + 6;
+    final tableH = max(240.0, h - reserve - statusH);
+    final csc = min(sc, (w - 160) / 198).clamp(0.55, 1.3).toDouble();
+    final cy = tableH * 0.58;
+    final tw = 198 * csc;
+    final pile = Offset(w / 2 - tw / 2 + 39 * csc, cy - 10);
+    final block = Rect.fromCenter(
+      center: Offset(w / 2, cy),
+      width: tw + 16,
+      height: 144 * csc + 44,
+    );
+    final others = _others(g);
+    final slots = SeatLayout.compute(w, tableH, others.length, block);
+
+    final hand = [...g.hand];
+    if (widget.settings.autoSort) hand.sort(_cmp);
+    final n = hand.length;
+    final rows = n > 7 ? 2 : 1;
+    final per = max(1, (n / rows).ceil());
+    final wa = w - 24;
+    final cw = min(base, wa / (1 + (per - 1) * 0.45));
+    final ch = cw * 1.5;
+    final ry = ch * 0.42;
+    final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
+    final handH = ch + (rows - 1) * ry + raise + 6;
+
+    final out = <Widget>[_centerBlock(g, myTurn, csc, cy, w)];
+
+    for (var i = 0; i < others.length && i < slots.length; i++) {
+      final s = others[i];
+      final slot = slots[i];
+      final cnt = s.out ? 0 : s.count;
+      final order = [for (var k = 0; k < cnt; k++) k];
+      if (slot.topFirst) order.sort((a, b) => b.compareTo(a));
+      for (final k in order) {
+        out.add(FlyCard(
+          key: ValueKey('o_${s.pid}_$k'),
+          from: pile,
+          to: slot.cardCenter(k, cnt),
+          width: slot.cardWidth,
+          angle: slot.angle,
+          child: UnoCardView(faceDown: true, width: slot.cardWidth),
+        ));
+      }
+    }
+
+    for (var i = 0; i < others.length && i < slots.length; i++) {
+      final s = others[i];
+      final active = g.turn == s.pid && g.winner == null;
+      out.add(Positioned(
+        left: slots[i].chip.dx,
+        top: slots[i].chip.dy,
+        child: FractionalTranslation(
+          translation: const Offset(-0.5, -0.5),
+          child: _chip(s, active),
+        ),
+      ));
+    }
+
+    for (var i = 0; i < n; i++) {
+      final card = hand[i];
+      final row = i ~/ per;
+      final k = i % per;
+      final rc = min(per, n - row * per);
+      final rowW = (rc - 1) * hs + cw;
+      final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
+      final ok = myTurn && g.playable.contains(card.id);
+      final y = h - 6 - ch / 2 - (rows - 1 - row) * ry - (ok ? raise : 0);
+      out.add(FlyCard(
+        key: ValueKey('h_${card.id}'),
+        from: pile,
+        to: Offset(x, y),
+        width: cw,
+        angle: 0,
+        child: GestureDetector(
+          onTap: () => _tapCard(card),
+          child: Opacity(
+            opacity: (myTurn && !ok) ? 0.45 : 1,
+            child: UnoCardView(card: card, width: cw, showIndex: true),
+          ),
+        ),
+      ));
+    }
+
+    out.add(Positioned(
+      left: 0,
+      right: 0,
+      bottom: handH,
+      height: statusH,
+      child: Center(child: _status(g, myTurn)),
+    ));
+    return out;
   }
 
   Widget _status(GameView g, bool myTurn) {
@@ -285,34 +411,6 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _hand(GameView g, bool myTurn) {
-    final hand = [...g.hand];
-    if (widget.settings.autoSort) hand.sort(_cmp);
-    final w = 72 * widget.settings.cardScale;
-    return SizedBox(
-      height: w * 1.5 + 26,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: hand.length,
-        itemBuilder: (context, i) {
-          final card = hand[i];
-          final ok = myTurn && g.playable.contains(card.id);
-          return Padding(
-            padding: EdgeInsets.only(right: 6, top: ok ? 0 : 14),
-            child: GestureDetector(
-              onTap: () => _tapCard(card),
-              child: Opacity(
-                opacity: (myTurn && !ok) ? 0.45 : 1,
-                child: UnoCardView(card: card, width: w),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _winner(GameView g) {
     final c = widget.client;
     final me = g.winner == c.pid;
@@ -351,18 +449,15 @@ class _TableScreenState extends State<TableScreen> {
     final myTurn = g.turn == c.pid && g.winner == null;
     return Scaffold(
       body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            return Stack(
               children: [
-                _opponents(g),
-                Expanded(child: _center(g, myTurn)),
-                _status(g, myTurn),
-                _hand(g, myTurn),
+                ..._scene(g, myTurn, box.maxWidth, box.maxHeight),
+                if (g.winner != null) _winner(g),
               ],
-            ),
-            if (g.winner != null) _winner(g),
-          ],
+            );
+          },
         ),
       ),
     );
