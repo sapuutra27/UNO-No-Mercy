@@ -121,15 +121,15 @@ class LocalGame extends GameSession {
       final id = ev['pid'] as String? ?? '';
       final who = nameOf(id);
       if (t == 'mercy') {
-        _toasts.add('$who gugur, kartunya mencapai 25');
+        _toasts.add('$who gugur');
       } else if (t == 'penalty') {
-        _toasts.add('$who menarik ${ev['n']} kartu');
+        _toasts.add('$who tarik ${ev['n']}');
       } else if (t == 'draw' && id != humanId) {
-        _toasts.add('$who menarik kartu');
+        _toasts.add('$who tarik kartu');
       } else if (t == 'uno') {
         _toasts.add('$who: UNO!');
       } else if (t == 'uno_catch') {
-        _toasts.add('$who lupa UNO, menarik ${ev['n']} kartu');
+        _toasts.add('$who lupa UNO, tarik ${ev['n']}');
       }
     }
   }

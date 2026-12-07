@@ -258,13 +258,13 @@ class GameClient extends GameSession {
       final t = e['t'];
       final who = e['pid'] is String ? nameOf(e['pid'] as String) : 'Pemain';
       if (t == 'mercy') {
-        _toasts.add('$who gugur, kartunya mencapai 25');
+        _toasts.add('$who gugur');
       } else if (t == 'penalty') {
-        _toasts.add('$who menarik ${e['n']} kartu');
+        _toasts.add('$who tarik ${e['n']}');
       } else if (t == 'uno') {
         _toasts.add('$who: UNO!');
       } else if (t == 'uno_catch') {
-        _toasts.add('$who lupa UNO, menarik ${e['n']} kartu');
+        _toasts.add('$who lupa UNO, tarik ${e['n']}');
       }
     }
   }
