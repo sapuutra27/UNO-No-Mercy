@@ -32,7 +32,7 @@ class SeatSlot {
 class SeatLayout {
   static const double chipW = 100;
   static const double chipH = 44;
-  static const double cardMax = 36;
+  static const double cardMax = 52;
   static const double gap = 4;
 
   static List<double> _phis(int n) {
@@ -74,10 +74,10 @@ class SeatLayout {
   static List<SeatSlot> compute(double w, double h, int n, Rect block) {
     if (n <= 0) return const [];
     final phis = _phis(n);
-    final cyE = h * 0.38;
+    final cyE = h * 0.48;
     final ty = chipH + 14 + cardMax * 0.75;
     final ey = max(40.0, cyE - ty);
-    final ex = max(40.0, w / 2 - 42);
+    final ex = max(40.0, w / 2 - 34);
     final pos = <Offset>[];
     final rot = <double>[];
     final base = <double>[];
@@ -91,13 +91,13 @@ class SeatLayout {
       final end = p.abs() > 80;
       ends.add(end);
       base.add(end
-          ? h * 0.34
-          : (p.abs() < 20 ? w * 0.46 : (n <= 2 ? w * 0.42 : w * 0.30)));
+          ? h * 0.36
+          : (p.abs() < 20 ? w * 0.50 : (n <= 2 ? w * 0.42 : w * 0.36)));
     }
 
     List<SeatSlot> build(double k) {
       final lens = [for (final b in base) b * k];
-      final cw = (lens.reduce(min) * 0.45).clamp(22.0, cardMax).toDouble();
+      final cw = (lens.reduce(min) * 0.6).clamp(22.0, cardMax).toDouble();
       final ch = cw * 1.5;
       final out = <SeatSlot>[];
       for (var i = 0; i < n; i++) {

@@ -37,6 +37,7 @@ class UnoCardView extends StatelessWidget {
   final double width;
   final bool faceDown;
   final bool showIndex;
+  final bool dimmed;
 
   const UnoCardView({
     super.key,
@@ -44,10 +45,20 @@ class UnoCardView extends StatelessWidget {
     this.width = 64,
     this.faceDown = false,
     this.showIndex = false,
+    this.dimmed = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final body = _body();
+    if (!dimmed) return body;
+    return ColorFiltered(
+      colorFilter: const ColorFilter.mode(Color(0x8C000000), BlendMode.srcATop),
+      child: body,
+    );
+  }
+
+  Widget _body() {
     final height = width * 1.5;
     final radius = BorderRadius.circular(width * 0.16);
     if (faceDown || card == null) {
