@@ -7,11 +7,17 @@ Klien kirim (JSON):
 - {"t":"start"} (host saja)
 - {"t":"play","card":12,"color":"R","target":"pid"} (color untuk kartu wild, target untuk kartu 7)
 - {"t":"draw"}
-- {"t":"pass"} (hanya setelah draw)
+- {"t":"pass"} (hanya setelah draw, ditolak selama kartu yang ditarik masih bisa dimainkan)
+- {"t":"uno"} (panggil UNO saat kamu baru memainkan kartu dan sisa 1)
+- {"t":"catch"} (tangkap pemain yang sisa 1 kartu dan belum memanggil UNO, korban menarik 2 kartu)
 - {"t":"leave"}
 
 Server kirim:
 - joined {code,pid,token}
 - room {code,host,started,members[{pid,name,online}]}
-- state {state:{players,hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,winner},events[]}
+- state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,winner,round,gain,matchWinner,unoPid},events[]}
 - error {msg}
+
+Event baru: uno {pid}, uno_catch {pid,by,n}, win {pid,gain}.
+
+Skor: pemenang ronde mendapat poin dari kartu sisa lawan (angka sesuai nilainya, kartu aksi berwarna 20, kartu wild 50) ditambah 250 untuk tiap lawan yang gugur. Pertandingan selesai saat ada yang mencapai 1000 poin. Host memulai ronde berikutnya dengan start, skor terbawa sampai pertandingan selesai.
