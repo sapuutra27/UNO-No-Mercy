@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'audio.dart';
 import 'host_server.dart';
 import 'local_game.dart';
 import 'net.dart';
@@ -25,19 +26,44 @@ class UnoApp extends StatefulWidget {
   State<UnoApp> createState() => _UnoAppState();
 }
 
-class _UnoAppState extends State<UnoApp> {
+class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
   final GameClient client = GameClient();
   final AppSettings settings = AppSettings();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    settings.addListener(_syncAudio);
     settings.load();
     client.load();
+    Sfx.instance.init().then((_) => _syncAudio());
+  }
+
+  void _syncAudio() {
+    Sfx.instance.configure(
+      sfx: settings.sfxOn,
+      music: settings.musicOn,
+      sfxVolume: settings.sfxVol,
+      musicVolume: settings.musicVol,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      Sfx.instance.resume();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      Sfx.instance.pause();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    settings.removeListener(_syncAudio);
     client.dispose();
     settings.dispose();
     super.dispose();

@@ -22,6 +22,10 @@ class AppSettings extends ChangeNotifier {
   bool glow = true;
   int accent = 0;
   int botSpeed = 1;
+  bool sfxOn = true;
+  bool musicOn = true;
+  double sfxVol = 1.0;
+  double musicVol = 0.5;
 
   Color get accentColor => accents[accent];
   int get botDelayMs => speedMs[botSpeed];
@@ -34,6 +38,10 @@ class AppSettings extends ChangeNotifier {
     glow = p.getBool('ui_glow') ?? true;
     accent = (p.getInt('ui_accent') ?? 0).clamp(0, accents.length - 1);
     botSpeed = (p.getInt('bot_speed') ?? 1).clamp(0, speedMs.length - 1);
+    sfxOn = p.getBool('snd_sfx_on') ?? true;
+    musicOn = p.getBool('snd_music_on') ?? true;
+    sfxVol = (p.getDouble('snd_sfx_vol') ?? 1.0).clamp(0.0, 1.0);
+    musicVol = (p.getDouble('snd_music_vol') ?? 0.5).clamp(0.0, 1.0);
     ready = true;
     notifyListeners();
   }
@@ -46,6 +54,10 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('ui_glow', glow);
     await p.setInt('ui_accent', accent);
     await p.setInt('bot_speed', botSpeed);
+    await p.setBool('snd_sfx_on', sfxOn);
+    await p.setBool('snd_music_on', musicOn);
+    await p.setDouble('snd_sfx_vol', sfxVol);
+    await p.setDouble('snd_music_vol', musicVol);
   }
 
   void setCardScale(double v) {
@@ -77,12 +89,38 @@ class AppSettings extends ChangeNotifier {
     persist();
   }
 
+  void setSfxOn(bool v) {
+    sfxOn = v;
+    notifyListeners();
+    persist();
+  }
+
+  void setMusicOn(bool v) {
+    musicOn = v;
+    notifyListeners();
+    persist();
+  }
+
+  void setSfxVol(double v) {
+    sfxVol = v.clamp(0.0, 1.0).toDouble();
+    notifyListeners();
+  }
+
+  void setMusicVol(double v) {
+    musicVol = v.clamp(0.0, 1.0).toDouble();
+    notifyListeners();
+  }
+
   void reset() {
     cardScale = 1.0;
     autoSort = true;
     glow = true;
     accent = 0;
     botSpeed = 1;
+    sfxOn = true;
+    musicOn = true;
+    sfxVol = 1.0;
+    musicVol = 0.5;
     notifyListeners();
     persist();
   }
