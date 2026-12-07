@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../engine.dart' show targetScore;
 import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
@@ -354,6 +355,17 @@ class _TableScreenState extends State<TableScreen> {
       ));
     }
 
+    final mine = g.seats.where((s) => s.pid == widget.client.pid).toList();
+    out.add(Positioned(
+      left: 12,
+      top: 6,
+      child: Text(
+        mine.isEmpty
+            ? 'Ronde ${g.round}'
+            : 'Ronde ${g.round}  ·  Skor ${mine.first.score}/$targetScore',
+        style: const TextStyle(fontSize: 11, color: Colors.white54),
+      ),
+    ));
     out.add(Positioned(
       left: 0,
       right: 0,
@@ -368,12 +380,16 @@ class _TableScreenState extends State<TableScreen> {
     final c = widget.client;
     final over = g.winner != null;
     final canDraw = myTurn && !g.drewThisTurn && !over;
-    final canPass = myTurn && g.drewThisTurn && !over;
+    final mustPlay = myTurn && g.drewThisTurn && !over;
+    final mine = g.seats.where((s) => s.pid == c.pid).toList();
+    final amOut = mine.isNotEmpty && mine.first.out;
+    final unoMine = !over && g.unoPid != null && g.unoPid == c.pid;
+    final canCatch = !over && !amOut && g.unoPid != null && g.unoPid != c.pid;
     String text;
     if (over) {
       text = 'Permainan selesai';
-    } else if (canPass) {
-      text = 'Mainkan kartu yang ditarik, atau lewati';
+    } else if (mustPlay) {
+      text = 'Mainkan kartu yang baru ditarik';
     } else if (myTurn) {
       text = 'Giliranmu!';
     } else {
@@ -399,13 +415,73 @@ class _TableScreenState extends State<TableScreen> {
               ),
             ),
           ),
+          if (unoMine) ...[
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE53935),
+              ),
+              onPressed: c.callUno,
+              child: const Text('UNO!'),
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (canCatch) ...[
+            OutlinedButton(
+              onPressed: c.catchUno,
+              child: const Text('Tangkap UNO'),
+            ),
+            const SizedBox(width: 8),
+          ],
           if (canDraw)
             FilledButton(
               onPressed: c.draw,
               child: Text(g.pending > 0 ? 'Tarik ${g.pending}' : 'Tarik'),
             ),
-          if (canPass)
-            OutlinedButton(onPressed: c.pass, child: const Text('Lewati')),
+        ],
+      ),
+    );
+  }
+
+  Widget _scoreRow(Seat s, int gain) {
+    final c = widget.client;
+    final ratio = (s.score / targetScore).clamp(0.0, 1.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  c.nameOf(s.pid),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (gain > 0)
+                Text(
+                  '+$gain  ',
+                  style: const TextStyle(
+                    color: Colors.amber,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              Text(
+                '${s.score}',
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 6,
+              backgroundColor: Colors.white12,
+            ),
+          ),
         ],
       ),
     );
@@ -413,29 +489,72 @@ class _TableScreenState extends State<TableScreen> {
 
   Widget _winner(GameView g) {
     final c = widget.client;
-    final me = g.winner == c.pid;
+    final id = g.winner!;
+    final me = id == c.pid;
+    final over = g.matchWinner != null;
+    final rows = [...g.seats]..sort((a, b) => b.score.compareTo(a.score));
+    final String title;
+    if (over) {
+      title = me
+          ? 'Kamu memenangkan pertandingan!'
+          : '${c.nameOf(id)} memenangkan pertandingan!';
+    } else {
+      title = me
+          ? 'Kamu menang ronde ${g.round}!'
+          : '${c.nameOf(id)} menang ronde ${g.round}!';
+    }
+    final label = c.isLocal
+        ? (over ? 'Pertandingan baru' : 'Ronde berikutnya')
+        : 'Kembali ke lobi';
     return Positioned.fill(
       child: Container(
         color: Colors.black87,
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                me ? 'Kamu menang!' : '${c.nameOf(g.winner!)} menang!',
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '+${g.gain} poin untuk ${c.nameOf(id)}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.amber),
+                  ),
+                  const SizedBox(height: 20),
+                  for (final s in rows) _scoreRow(s, s.pid == id ? g.gain : 0),
+                  Text(
+                    'Target $targetScore poin',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12, color: Colors.white54),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: c.playAgain,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(label),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: c.leave,
+                    child: Text(c.isLocal ? 'Menu utama' : 'Keluar'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: c.playAgain,
-                child: Text(c.isLocal ? 'Main lagi' : 'Kembali ke lobi'),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: c.leave,
-                child: Text(c.isLocal ? 'Menu utama' : 'Keluar'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
