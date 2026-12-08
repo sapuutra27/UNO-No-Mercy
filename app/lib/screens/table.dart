@@ -232,7 +232,8 @@ class _TableScreenState extends State<TableScreen> {
     }
     if (g.top.id != p.top.id) {
       a.playLanding();
-      if (Sfx.isDanger(g.top.type, g.top.value)) a.playDanger();
+      final cs = Sfx.cardSound(g.top.type, g.top.value);
+      if (cs != null) a.playCardSound(cs);
     } else {
       var drew = g.hand.length > p.hand.length;
       if (!drew) {
@@ -459,7 +460,6 @@ class _TableScreenState extends State<TableScreen> {
           children: ['R', 'Y', 'G', 'B'].map((k) {
             return GestureDetector(
               onTap: () {
-                Sfx.instance.play('color_pick');
                 Navigator.of(ctx).pop(k);
               },
               child: Container(
