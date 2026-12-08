@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lang.dart';
+
 class AppSettings extends ChangeNotifier {
   static const List<Color> accents = [
     Color(0xFFE53935),
@@ -8,8 +10,14 @@ class AppSettings extends ChangeNotifier {
     Color(0xFF43A047),
     Color(0xFF1E88E5),
   ];
-  static const List<String> accentNames = ['Merah', 'Kuning', 'Hijau', 'Biru'];
-  static const List<String> speedNames = ['Lambat', 'Normal', 'Cepat'];
+  static List<String> get accentNames => [
+        tr('Red', 'Merah'),
+        tr('Yellow', 'Kuning'),
+        tr('Green', 'Hijau'),
+        tr('Blue', 'Biru'),
+      ];
+  static List<String> get speedNames =>
+      [tr('Slow', 'Lambat'), 'Normal', tr('Fast', 'Cepat')];
   static const List<int> speedMs = [1700, 1100, 500];
   static const double minScale = 0.8;
   static const double maxScale = 1.3;
@@ -44,6 +52,7 @@ class AppSettings extends ChangeNotifier {
     musicOn = p.getBool('snd_music_on') ?? true;
     sfxVol = (p.getDouble('snd_sfx_vol') ?? 1.0).clamp(0.0, 1.0);
     musicVol = (p.getDouble('snd_music_vol') ?? 0.5).clamp(0.0, 1.0);
+    appIndonesian = p.getBool('lang_id') ?? false;
     ready = true;
     notifyListeners();
   }
@@ -51,6 +60,7 @@ class AppSettings extends ChangeNotifier {
   Future<void> persist() async {
     final p = _prefs;
     if (p == null) return;
+    await p.setBool('lang_id', appIndonesian);
     await p.setDouble('ui_card_scale', cardScale);
     await p.setBool('ui_auto_sort', autoSort);
     await p.setBool('ui_glow', glow);
@@ -120,7 +130,14 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setIndonesian(bool v) {
+    appIndonesian = v;
+    notifyListeners();
+    persist();
+  }
+
   void reset() {
+    appIndonesian = false;
     cardScale = 1.0;
     autoSort = true;
     glow = true;

@@ -10,6 +10,7 @@ import 'models.dart';
 import 'net.dart' show errorText;
 import 'session.dart';
 import 'settings.dart';
+import 'lang.dart';
 
 class LocalGame extends GameSession {
   static const String humanId = 'me';
@@ -67,7 +68,7 @@ class LocalGame extends GameSession {
   bool get isLocal => true;
 
   @override
-  String nameOf(String id) => _names[id] ?? 'Pemain';
+  String nameOf(String id) => _names[id] ?? tr('Player', 'Pemain');
 
   @override
   String? avatarOf(String id) => _avatars[id];
@@ -151,17 +152,17 @@ class LocalGame extends GameSession {
       final id = ev['pid'] as String? ?? '';
       final who = nameOf(id);
       if (t == 'timeout') {
-        _toasts.add('$who waktu habis');
+        _toasts.add(tr('$who ran out of time', '$who waktu habis'));
       } else if (t == 'mercy') {
-        _toasts.add('$who gugur');
+        _toasts.add(tr('$who is out', '$who gugur'));
       } else if (t == 'penalty') {
-        _toasts.add('$who tarik ${ev['n']}');
+        _toasts.add(tr('$who draws ${ev['n']}', '$who tarik ${ev['n']}'));
       } else if (t == 'draw' && id != humanId) {
-        _toasts.add('$who tarik kartu');
+        _toasts.add(tr('$who draws a card', '$who tarik kartu'));
       } else if (t == 'uno') {
         _toasts.add('$who: UNO!');
       } else if (t == 'uno_catch') {
-        _toasts.add('$who lupa UNO, tarik ${ev['n']}');
+        _toasts.add(tr('$who forgot UNO, draws ${ev['n']}', '$who lupa UNO, tarik ${ev['n']}'));
       }
     }
   }
@@ -171,8 +172,7 @@ class LocalGame extends GameSession {
     final e = _engine;
     if (e == null || _closed || e.winner != null) return;
     if (e.players[e.turn].id == humanId) return;
-    final humanOut = e.players.first.out;
-    var ms = humanOut ? 250 : settings.botDelayMs;
+    var ms = settings.botDelayMs;
     if (e.unoRisk != null) ms += 1500;
     _timer = Timer(Duration(milliseconds: ms), _botStep);
   }

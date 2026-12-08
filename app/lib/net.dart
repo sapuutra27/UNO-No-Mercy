@@ -8,51 +8,52 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'log.dart';
 import 'models.dart';
 import 'session.dart';
+import 'lang.dart';
 
 String errorText(String code) {
   switch (code) {
     case 'connect_failed':
-      return 'Tidak bisa terhubung ke server. Cek alamat server dan koneksi internet.';
+      return tr('Cannot connect to the server. Check the address and your internet.', 'Tidak bisa terhubung ke server. Cek alamat server dan koneksi internet.');
     case 'room_not_found':
-      return 'Room tidak ditemukan.';
+      return tr('Room not found.', 'Room tidak ditemukan.');
     case 'room_full':
-      return 'Room penuh (maksimal 6 pemain).';
+      return tr('Room is full (max 6 players).', 'Room penuh (maksimal 6 pemain).');
     case 'game_in_progress':
-      return 'Permainan sudah berjalan.';
+      return tr('The game is already running.', 'Permainan sudah berjalan.');
     case 'bad_token':
-      return 'Sesi tidak valid, silakan gabung ulang.';
+      return tr('Invalid session, please join again.', 'Sesi tidak valid, silakan gabung ulang.');
     case 'host_only':
-      return 'Hanya host yang bisa memulai.';
+      return tr('Only the host can start.', 'Hanya host yang bisa memulai.');
     case 'need_more_players':
-      return 'Minimal 2 pemain online.';
+      return tr('At least 2 players must be online.', 'Minimal 2 pemain online.');
     case 'not_your_turn':
-      return 'Bukan giliranmu.';
+      return tr('It is not your turn.', 'Bukan giliranmu.');
     case 'illegal_card':
-      return 'Kartu itu tidak bisa dimainkan.';
+      return tr('That card cannot be played.', 'Kartu itu tidak bisa dimainkan.');
     case 'draw_first':
-      return 'Tarik kartu dulu.';
+      return tr('Draw a card first.', 'Tarik kartu dulu.');
     case 'already_drew':
-      return 'Kamu sudah menarik kartu.';
+      return tr('You already drew a card.', 'Kamu sudah menarik kartu.');
     case 'must_play_drawn':
-      return 'Mainkan kartu yang baru kamu tarik.';
+      return tr('Play the card you just drew.', 'Mainkan kartu yang baru kamu tarik.');
     case 'no_uno':
-      return 'Tidak ada yang perlu UNO sekarang.';
+      return tr('Nobody needs to call UNO now.', 'Tidak ada yang perlu UNO sekarang.');
     case 'no_catch':
-      return 'Sudah terlambat menangkap UNO.';
+      return tr('Too late to catch UNO.', 'Sudah terlambat menangkap UNO.');
     case 'game_over':
-      return 'Permainan sudah selesai.';
+      return tr('The game is over.', 'Permainan sudah selesai.');
     case 'no_such_card':
-      return 'Kartu tidak ditemukan.';
+      return tr('Card not found.', 'Kartu tidak ditemukan.');
     case 'color_required':
-      return 'Pilih warna dulu.';
+      return tr('Choose a color first.', 'Pilih warna dulu.');
     case 'target_required':
-      return 'Pilih pemain tujuan dulu.';
+      return tr('Choose a target player first.', 'Pilih pemain tujuan dulu.');
     case 'already_in_room':
-      return 'Kamu sudah ada di room.';
+      return tr('You are already in a room.', 'Kamu sudah ada di room.');
     case 'server_busy':
-      return 'Server sedang penuh, coba lagi.';
+      return tr('The server is full, try again.', 'Server sedang penuh, coba lagi.');
     default:
-      return 'Terjadi kesalahan ($code).';
+      return tr('Something went wrong ($code).', 'Terjadi kesalahan ($code).');
   }
 }
 
@@ -131,7 +132,7 @@ class GameClient extends GameSession {
     for (final m in members) {
       if (m.pid == id) return m.name;
     }
-    return 'Pemain';
+    return tr('Player', 'Pemain');
   }
 
   Future<void> _closeChannel() async {
@@ -265,15 +266,15 @@ class GameClient extends GameSession {
       final t = e['t'];
       final who = e['pid'] is String ? nameOf(e['pid'] as String) : 'Pemain';
       if (t == 'timeout') {
-        _toasts.add('$who waktu habis');
+        _toasts.add(tr('$who ran out of time', '$who waktu habis'));
       } else if (t == 'mercy') {
-        _toasts.add('$who gugur');
+        _toasts.add(tr('$who is out', '$who gugur'));
       } else if (t == 'penalty') {
-        _toasts.add('$who tarik ${e['n']}');
+        _toasts.add(tr('$who draws ${e['n']}', '$who tarik ${e['n']}'));
       } else if (t == 'uno') {
         _toasts.add('$who: UNO!');
       } else if (t == 'uno_catch') {
-        _toasts.add('$who lupa UNO, tarik ${e['n']}');
+        _toasts.add(tr('$who forgot UNO, draws ${e['n']}', '$who lupa UNO, tarik ${e['n']}'));
       }
     }
   }

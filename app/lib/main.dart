@@ -21,6 +21,7 @@ import 'screens/single_setup.dart';
 import 'screens/splash.dart';
 import 'screens/table.dart';
 import 'widgets/nm_ui.dart';
+import 'lang.dart';
 
 Future<void> main() async {
   await runZonedGuarded<Future<void>>(() async {
@@ -172,7 +173,7 @@ class _RootScreenState extends State<RootScreen> {
     final port = await h.start();
     if (port == null) {
       AppLog.e('host', 'start host gagal');
-      return 'Tidak bisa memulai server di HP ini (port 8080-8089 terpakai).';
+      return tr('Cannot start a server on this phone (ports 8080-8089 are in use).', 'Tidak bisa memulai server di HP ini (port 8080-8089 terpakai).');
     }
     _host = h;
     _hostSawRoom = false;
@@ -246,7 +247,7 @@ class _RootScreenState extends State<RootScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Batal'),
+            child: Text(tr('Cancel', 'Batal')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -259,23 +260,23 @@ class _RootScreenState extends State<RootScreen> {
   }
 
   Future<void> _exitApp() async {
-    if (await _confirm('Keluar', 'Keluar dari aplikasi?', 'Keluar')) {
+    if (await _confirm(tr('Exit', 'Keluar'), tr('Exit the app?', 'Keluar dari aplikasi?'), tr('Exit', 'Keluar'))) {
       SystemNavigator.pop();
     }
   }
 
   Future<void> _onBack() async {
     if (_local != null) {
-      if (await _confirm('Keluar game', 'Game ini akan dihentikan.', 'Keluar')) {
+      if (await _confirm(tr('Quit game', 'Keluar game'), tr('This game will be stopped.', 'Game ini akan dihentikan.'), tr('Quit', 'Keluar'))) {
         await _local?.leave();
       }
       return;
     }
     if (_c.room != null) {
       final body = _host != null
-          ? 'Server di HP ini akan berhenti dan semua pemain terputus.'
-          : 'Kamu akan keluar dari room ini.';
-      if (await _confirm('Keluar room', body, 'Keluar')) {
+          ? tr('The server on this phone will stop and everyone will disconnect.', 'Server di HP ini akan berhenti dan semua pemain terputus.')
+          : tr('You will leave this room.', 'Kamu akan keluar dari room ini.');
+      if (await _confirm(tr('Leave room', 'Keluar room'), body, tr('Leave', 'Keluar'))) {
         await _c.leave();
       }
       return;
@@ -379,10 +380,10 @@ class _RootScreenState extends State<RootScreen> {
                     color: Colors.orange.shade800,
                     child: SafeArea(
                       bottom: false,
-                      child: const Padding(
+                      child: Padding(
                         padding: EdgeInsets.all(6),
                         child: Text(
-                          'Koneksi terputus, menyambung ulang...',
+                          tr('Connection lost, reconnecting...', 'Koneksi terputus, menyambung ulang...'),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),

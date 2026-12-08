@@ -51,12 +51,13 @@ List<String> pickBotNames(Random rng, int count) {
   return pool.take(count.clamp(0, pool.length)).toList();
 }
 
-const int _portraitCount = 100;
+const int _portraitCount = 25;
 
-String _portraitUrl(bool girl, int index) {
-  final folder = girl ? 'women' : 'men';
-  final n = index.clamp(0, _portraitCount - 1);
-  return 'https://randomuser.me/api/portraits/$folder/$n.jpg';
+String _portraitAsset(bool girl, int index) {
+  final folder = girl ? 'girls' : 'boys';
+  final prefix = girl ? 'girl' : 'boy';
+  final n = (index + 1).toString().padLeft(2, '0');
+  return 'assets/bots/$folder/${prefix}_$n.png';
 }
 
 Map<String, String> pickBotAvatars(Random rng, List<String> names) {
@@ -72,7 +73,7 @@ Map<String, String> pickBotAvatars(Random rng, List<String> names) {
       n = (n + 1) % _portraitCount;
     }
     used.add(n);
-    out[name] = _portraitUrl(girl, n);
+    out[name] = _portraitAsset(girl, n);
   }
   return out;
 }
