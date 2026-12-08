@@ -35,6 +35,9 @@
 | **Hidden hands** | Each player only ever receives their own cards |
 | **Mercy rule** | Reach 25 cards and you are out |
 | **Sound** | Background music in the menu and in game, plus sound effects, each with its own volume and toggle |
+| **Difficulty levels** | Single player bots come in Easy, Normal, Hard, Very Hard and No Mercy. All levels play fair and never see your hand |
+| **Help** | In-app rulebook screen that follows the official UNO Show 'em No Mercy booklet |
+| **Bot avatars** | Single player bots get random profile photos from randomuser.me, with initials as fallback when offline |
 | **Customization** | Card size, accent color, card glow and automatic hand sorting |
 | **Tested rules engine** | Simulated with 600 bot games, zero stuck games, card count always stays at 168 |
 
