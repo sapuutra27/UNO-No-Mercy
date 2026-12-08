@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../bot.dart';
+import '../settings.dart';
 import '../widgets/nm_ui.dart';
 
 class SingleSetupScreen extends StatefulWidget {
   final String initialName;
-  final void Function(String name, int bots) onStart;
+  final AppSettings settings;
+  final void Function(String name, int bots, BotLevel level) onStart;
   final VoidCallback onBack;
 
   const SingleSetupScreen({
     super.key,
     required this.initialName,
+    required this.settings,
     required this.onStart,
     required this.onBack,
   });
@@ -24,6 +28,7 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
   late final TextEditingController _name =
       TextEditingController(text: widget.initialName);
   int _bots = 3;
+  late int _level = widget.settings.botLevel;
   String? _hint;
 
   @override
@@ -40,7 +45,8 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
       setState(() => _hint = 'Isi nama dulu.');
       return;
     }
-    widget.onStart(name, _bots);
+    widget.settings.setBotLevel(_level);
+    widget.onStart(name, _bots, BotLevel.values[_level]);
   }
 
   @override
@@ -83,6 +89,26 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Kamu + $_bots bot = ${_bots + 1} pemain',
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+                const SizedBox(height: 24),
+                const NmSection('Tingkat kesulitan'),
+                const SizedBox(height: 2),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final lv in BotLevel.values)
+                      NmChip(
+                        label: botProfiles[lv]!.label,
+                        selected: _level == lv.index,
+                        onTap: () => setState(() => _level = lv.index),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  botProfiles[BotLevel.values[_level]]!.info,
                   style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
               ],

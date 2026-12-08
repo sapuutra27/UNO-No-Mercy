@@ -8,6 +8,7 @@ import '../engine.dart' show targetScore;
 import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
+import '../widgets/bot_face.dart';
 import '../widgets/fly_card.dart';
 import '../widgets/nm_ui.dart' show nmAccent;
 import '../widgets/seat_layout.dart';
@@ -521,12 +522,41 @@ class _TableScreenState extends State<TableScreen> {
     return [...g.seats.skip(i + 1), ...g.seats.take(i)];
   }
 
+  Widget _initialText(String initial) {
+    return Text(
+      initial,
+      style: const TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 13,
+        color: Colors.white,
+      ),
+    );
+  }
+
+  Widget _avatar(String? url, String initial, String name) {
+    if (url == null) return _initialText(initial);
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: 30,
+        height: 30,
+        fit: BoxFit.cover,
+        cacheWidth: 90,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => BotFace(name: name, size: 30),
+        loadingBuilder: (_, child, progress) =>
+            progress == null ? child : BotFace(name: name, size: 30),
+      ),
+    );
+  }
+
   Widget _chip(Seat s, bool active, GameView g) {
     final c = widget.client;
     final name = c.nameOf(s.pid);
     final initial = name.isEmpty
         ? '?'
         : String.fromCharCodes(name.runes.take(1)).toUpperCase();
+    final avatar = c.avatarOf(s.pid);
     final heavy = !s.out && s.count >= 20;
     final showBar = active && g.turnMs > 0 && !s.out;
     return Column(
@@ -557,14 +587,7 @@ class _TableScreenState extends State<TableScreen> {
           ),
           child: s.out
               ? const Icon(Icons.close, size: 15, color: Colors.white38)
-              : Text(
-                  initial,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: Colors.white,
-                  ),
-                ),
+              : _avatar(avatar, initial, name),
         ),
         const SizedBox(height: 2),
         SizedBox(

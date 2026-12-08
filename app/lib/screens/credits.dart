@@ -51,6 +51,7 @@ class CreditsScreen extends StatelessWidget {
                     'Mattel\nUNO dan UNO Show \'em No Mercy'),
                 _row(context, 'App Developer', 'TwentySeven'),
                 _row(context, 'Dibuat dengan', 'Flutter, Node.js, ws'),
+                _row(context, 'Foto profil bot', 'randomuser.me'),
               ],
             ),
           ),

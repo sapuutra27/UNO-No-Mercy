@@ -5,6 +5,7 @@ import '../widgets/nm_ui.dart';
 class MenuScreen extends StatefulWidget {
   final VoidCallback onPlay;
   final VoidCallback onOptions;
+  final VoidCallback onHelp;
   final VoidCallback onCredits;
   final VoidCallback onExit;
 
@@ -14,6 +15,7 @@ class MenuScreen extends StatefulWidget {
     super.key,
     required this.onPlay,
     required this.onOptions,
+    required this.onHelp,
     required this.onCredits,
     required this.onExit,
   });
@@ -24,13 +26,13 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen>
     with SingleTickerProviderStateMixin {
-  static const int _totalMs = 2800;
+  static const int _totalMs = 3100;
   static const int _logoStartMs = 250;
   static const int _logoEndMs = 1250;
   static const int _btnFirstMs = 1150;
   static const int _btnStepMs = 270;
   static const int _btnDurMs = 780;
-  static const int _footStartMs = 2100;
+  static const int _footStartMs = 2400;
 
   late final AnimationController _c;
   late final Animation<double> _logoScale;
@@ -74,7 +76,7 @@ class _MenuScreenState extends State<MenuScreen>
       ),
     );
     _btn = [
-      for (var i = 0; i < 4; i++)
+      for (var i = 0; i < 5; i++)
         CurvedAnimation(
           parent: _c,
           curve: Interval(
@@ -179,6 +181,24 @@ class _MenuScreenState extends State<MenuScreen>
             2,
             travel,
             NmBoard(
+              label: 'Help',
+              shadow: kNmYellow,
+              onTap: widget.onHelp,
+              cards: const [
+                NmMiniCard(
+                  color: kNmYellow,
+                  mark: '?',
+                  corner: '?',
+                  width: 40,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _rise(
+            3,
+            travel,
+            NmBoard(
               label: 'Credits',
               shadow: kNmGreen,
               onTap: widget.onCredits,
@@ -194,7 +214,7 @@ class _MenuScreenState extends State<MenuScreen>
           ),
           const SizedBox(height: 14),
           _rise(
-            3,
+            4,
             travel,
             NmBoard(
               label: 'Exit',
