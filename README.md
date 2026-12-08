@@ -1,6 +1,6 @@
 <div align="center">
 
-# UNO No Mercy
+<img src="app/assets/images/logo.png" alt="UNO Show 'em No Mercy" width="420">
 
 ### Play the brutal card game online with your friends.
 **Create a room. Share the code. Show no mercy.**
@@ -143,6 +143,8 @@ flutter pub get
 flutter build apk --release --split-per-abi
 ```
 
+The app icon (logo on a black background) is generated during the build by `flutter_launcher_icons`, using the images in `app/assets/images`.
+
 ### Log file
 
 The app writes a log to help track errors and bugs. It records app start, lifecycle changes, navigation, audio loading and state changes, connection and host server errors, and every unhandled Flutter or Dart error with its stack trace.
@@ -163,6 +165,7 @@ UNO-No-Mercy
 │   └── build-apk.yml      APK build workflow
 ├── app                    Flutter Android client
 │   ├── assets/audio       music and sound effects
+│   ├── assets/images      logo, menu background, app icon
 │   └── lib
 │       ├── audio.dart         music and sound effects
 │       ├── log.dart           log file writer
@@ -171,7 +174,7 @@ UNO-No-Mercy
 │       ├── local_game.dart    single player session
 │       ├── net.dart           WebSocket client
 │       ├── screens            menu, lobby, table, options
-│       └── widgets            card and layout widgets
+│       └── widgets            card widgets and the menu UI kit (nm_ui.dart)
 ├── src
 │   ├── game.js            rules engine
 │   ├── server.js          rooms and WebSocket server
