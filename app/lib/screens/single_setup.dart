@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/nm_ui.dart';
+
 class SingleSetupScreen extends StatefulWidget {
   final String initialName;
   final void Function(String name, int bots) onStart;
@@ -43,76 +45,65 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        leading: BackButton(onPressed: widget.onBack),
-        title: const Text('Single Player'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextField(
-                    controller: _name,
-                    maxLength: 16,
-                    decoration: const InputDecoration(
-                      labelText: 'Namamu',
-                      border: OutlineInputBorder(),
-                      counterText: '',
-                    ),
+    return NmScaffold(
+      title: 'Single Player',
+      onBack: widget.onBack,
+      dim: true,
+      child: NmScroll(
+        maxWidth: 420,
+        children: [
+          NmPanel(
+            shadow: kNmYellow,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _name,
+                  maxLength: 16,
+                  decoration: const InputDecoration(
+                    labelText: 'Namamu',
+                    counterText: '',
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Jumlah lawan',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var n = 1; n <= maxBots; n++)
-                        ChoiceChip(
-                          label: Text(_chipLabel(n)),
-                          selected: _bots == n,
-                          onSelected: (_) => setState(() => _bots = n),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Kamu + $_bots bot = ${_bots + 1} pemain',
-                    style: const TextStyle(fontSize: 12, color: Colors.white60),
-                  ),
-                  const SizedBox(height: 28),
-                  FilledButton(
-                    onPressed: _start,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Mulai Game'),
-                    ),
-                  ),
-                  if (_hint != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _hint!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.redAccent),
-                    ),
+                ),
+                const SizedBox(height: 24),
+                const NmSection('Jumlah lawan'),
+                const SizedBox(height: 2),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (var n = 1; n <= maxBots; n++)
+                      NmChip(
+                        label: _chipLabel(n),
+                        selected: _bots == n,
+                        onTap: () => setState(() => _bots = n),
+                      ),
                   ],
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Kamu + $_bots bot = ${_bots + 1} pemain',
+                  style: const TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(height: 22),
+          NmBoard(
+            label: 'Mulai Game',
+            primary: true,
+            center: true,
+            onTap: _start,
+          ),
+          if (_hint != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _hint!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          ],
+        ],
       ),
     );
   }

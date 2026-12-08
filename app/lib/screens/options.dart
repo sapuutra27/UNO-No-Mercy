@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../audio.dart';
 import '../models.dart';
 import '../settings.dart';
+import '../widgets/nm_ui.dart';
 import '../widgets/uno_card.dart';
 
 class OptionsScreen extends StatelessWidget {
@@ -10,21 +11,6 @@ class OptionsScreen extends StatelessWidget {
   final VoidCallback onBack;
 
   const OptionsScreen({super.key, required this.settings, required this.onBack});
-
-  Widget _section(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          letterSpacing: 2,
-          fontWeight: FontWeight.w700,
-          color: Colors.white54,
-        ),
-      ),
-    );
-  }
 
   Widget _preview(double scale) {
     const cards = [
@@ -50,21 +36,19 @@ class OptionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        leading: BackButton(onPressed: onBack),
-        title: const Text('Options'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+    return NmScaffold(
+      title: 'Options',
+      onBack: onBack,
+      dim: true,
+      child: NmScroll(
+        maxWidth: 480,
+        children: [
+          NmPanel(
+            shadow: kNmYellow,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _section('TAMPILAN'),
+                const NmSection('Tampilan'),
                 _preview(settings.cardScale),
                 const SizedBox(height: 8),
                 Row(
@@ -135,7 +119,16 @@ class OptionsScreen extends StatelessWidget {
                   value: settings.autoSort,
                   onChanged: settings.setAutoSort,
                 ),
-                _section('SUARA'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          NmPanel(
+            shadow: kNmBlue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const NmSection('Suara'),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Musik latar'),
@@ -175,7 +168,16 @@ class OptionsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                _section('SINGLE PLAYER'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          NmPanel(
+            shadow: kNmGreen,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const NmSection('Single Player'),
                 const Text('Kecepatan bot'),
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
@@ -189,18 +191,16 @@ class OptionsScreen extends StatelessWidget {
                   selected: {settings.botSpeed},
                   onSelectionChanged: (s) => settings.setBotSpeed(s.first),
                 ),
-                const SizedBox(height: 28),
-                OutlinedButton(
-                  onPressed: settings.reset,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Text('Kembalikan default'),
-                  ),
-                ),
               ],
             ),
           ),
-        ),
+          const SizedBox(height: 22),
+          NmBoard(
+            label: 'Kembalikan default',
+            center: true,
+            onTap: settings.reset,
+          ),
+        ],
       ),
     );
   }

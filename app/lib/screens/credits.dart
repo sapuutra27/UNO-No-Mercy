@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'menu.dart';
+import '../widgets/nm_ui.dart';
 
 class CreditsScreen extends StatelessWidget {
   final VoidCallback onBack;
@@ -17,14 +17,15 @@ class CreditsScreen extends StatelessWidget {
             style: const TextStyle(
               fontSize: 11,
               letterSpacing: 3,
-              color: Colors.white54,
+              fontWeight: FontWeight.w800,
+              color: kNmYellow,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             name,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
         ],
       ),
@@ -33,39 +34,33 @@ class CreditsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        leading: BackButton(onPressed: onBack),
-        title: const Text('Credits'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const UnoLogo(),
-                  const SizedBox(height: 28),
-                  _row('Original game',
-                      'Mattel\nUNO dan UNO Show \'em No Mercy'),
-                  _row('App Developer', 'TwentySeven'),
-                  _row('Dibuat dengan', 'Flutter, Node.js, ws'),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Fan project tidak resmi untuk penggunaan pribadi bersama teman. Tidak berafiliasi dengan, didukung, atau disponsori oleh Mattel. UNO dan UNO Show \'em No Mercy adalah merek dagang Mattel, Inc. Seluruh hak atas game, nama, dan desain kartu asli milik pemiliknya masing-masing.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: Colors.white38),
-                  ),
-                ],
-              ),
+    return NmScaffold(
+      title: 'Credits',
+      onBack: onBack,
+      dim: true,
+      child: NmScroll(
+        maxWidth: 420,
+        children: [
+          const Center(child: UnoLogo(width: 200)),
+          const SizedBox(height: 24),
+          NmPanel(
+            shadow: kNmYellow,
+            child: Column(
+              children: [
+                _row('Original game',
+                    'Mattel\nUNO dan UNO Show \'em No Mercy'),
+                _row('App Developer', 'TwentySeven'),
+                _row('Dibuat dengan', 'Flutter, Node.js, ws'),
+              ],
             ),
           ),
-        ),
+          const SizedBox(height: 20),
+          const Text(
+            'Fan project tidak resmi untuk penggunaan pribadi bersama teman. Tidak berafiliasi dengan, didukung, atau disponsori oleh Mattel. UNO dan UNO Show \'em No Mercy adalah merek dagang Mattel, Inc. Seluruh hak atas game, nama, dan desain kartu asli milik pemiliknya masing-masing.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: Colors.white60),
+          ),
+        ],
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../net.dart';
+import '../widgets/nm_ui.dart';
 
 class HomeScreen extends StatefulWidget {
   final GameClient client;
@@ -78,179 +79,131 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _dot(Color color) {
-    return Container(
-      width: 14,
-      height: 14,
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.client;
     final err = _hint ?? (c.error == null ? null : errorText(c.error!));
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        leading: BackButton(onPressed: widget.onBack),
-        title: const Text('Multiplayer'),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _dot(const Color(0xFFE53935)),
-                      _dot(const Color(0xFFFDD835)),
-                      _dot(const Color(0xFF43A047)),
-                      _dot(const Color(0xFF1E88E5)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'UNO',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 56,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 4,
-                    ),
-                  ),
-                  const Text(
-                    'NO MERCY',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 6,
-                      color: Color(0xFFE53935),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'TEST ROOM',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 4,
-                      color: Colors.white54,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _name,
-                    maxLength: 16,
-                    decoration: const InputDecoration(
-                      labelText: 'Namamu',
-                      border: OutlineInputBorder(),
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: (c.connecting || _hosting) ? null : _host,
-                    icon: const Icon(Icons.wifi_tethering),
-                    label: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Host Game (WiFi / Hotspot)'),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'HP ini jadi server. Teman satu WiFi atau hotspot gabung lewat alamat yang tampil di lobi.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: Colors.white54),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'ATAU GABUNG / BUAT DI SERVER',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 2,
-                      color: Colors.white54,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _server,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'Alamat server (IP host atau wss://...)',
-                      helperText: 'Contoh: 192.168.43.1:8080',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: (c.connecting || _hosting) ? null : () => _go(true),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Buat Room'),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _code,
-                    maxLength: 5,
-                    textCapitalization: TextCapitalization.characters,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 22, letterSpacing: 6),
-                    decoration: const InputDecoration(
-                      labelText: 'Kode room',
-                      border: OutlineInputBorder(),
-                      counterText: '',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: (c.connecting || _hosting) ? null : () => _go(false),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('Gabung'),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (c.connecting)
-                    const Column(
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 10),
-                        Text(
-                          'Menghubungkan... server gratis bisa butuh 30-60 detik untuk bangun.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Colors.white60),
-                        ),
-                      ],
-                    ),
-                  if (err != null)
-                    Text(
-                      err,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.redAccent),
-                    ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Fan project tidak resmi. UNO adalah merek dagang Mattel.\nApp Developer: TwentySeven',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: Colors.white38),
-                  ),
-                ],
-              ),
+    final busy = c.connecting || _hosting;
+    return NmScaffold(
+      title: 'Multiplayer',
+      onBack: widget.onBack,
+      dim: true,
+      child: NmScroll(
+        maxWidth: 420,
+        children: [
+          const Center(child: UnoLogo(width: 170)),
+          const SizedBox(height: 6),
+          const Text(
+            'TEST ROOM',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 4,
+              fontWeight: FontWeight.w800,
+              color: Colors.white54,
             ),
           ),
-        ),
+          const SizedBox(height: 18),
+          NmPanel(
+            shadow: kNmYellow,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _name,
+                  maxLength: 16,
+                  decoration: const InputDecoration(
+                    labelText: 'Namamu',
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                NmBoard(
+                  label: 'Host Game',
+                  subtitle: 'WiFi / Hotspot',
+                  primary: true,
+                  center: true,
+                  onTap: busy ? null : _host,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'HP ini jadi server. Teman satu WiFi atau hotspot gabung lewat alamat yang tampil di lobi.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          NmPanel(
+            shadow: kNmBlue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const NmSection('Atau gabung / buat di server'),
+                TextField(
+                  controller: _server,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat server (IP host atau wss://...)',
+                    helperText: 'Contoh: 192.168.43.1:8080',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                NmBoard(
+                  label: 'Buat Room',
+                  center: true,
+                  shadow: kNmGreen,
+                  onTap: busy ? null : () => _go(true),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _code,
+                  maxLength: 5,
+                  textCapitalization: TextCapitalization.characters,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, letterSpacing: 6),
+                  decoration: const InputDecoration(
+                    labelText: 'Kode room',
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                NmBoard(
+                  label: 'Gabung',
+                  center: true,
+                  shadow: kNmRed,
+                  onTap: busy ? null : () => _go(false),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (c.connecting)
+            const Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 10),
+                Text(
+                  'Menghubungkan... server gratis bisa butuh 30-60 detik untuk bangun.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+              ],
+            ),
+          if (err != null)
+            Text(
+              err,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+          const SizedBox(height: 24),
+          const Text(
+            'Fan project tidak resmi. UNO adalah merek dagang Mattel.\nApp Developer: TwentySeven',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: Colors.white38),
+          ),
+        ],
       ),
     );
   }
@@ -263,22 +216,25 @@ class ReconnectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              const Text('Menyambung ulang ke room...'),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: client.cancelSession,
-                child: const Text('Batal'),
+    return NmScaffold(
+      dim: true,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            const Text('Menyambung ulang ke room...'),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: 180,
+              child: NmBoard(
+                label: 'Batal',
+                center: true,
+                onTap: client.cancelSession,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
