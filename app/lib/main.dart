@@ -102,6 +102,7 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             useMaterial3: true,
+            fontFamily: 'Nove',
             brightness: Brightness.dark,
             colorScheme: ColorScheme.fromSeed(
               seedColor: settings.accentColor,
