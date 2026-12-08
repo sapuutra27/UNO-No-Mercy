@@ -5,6 +5,18 @@ import 'package:audioplayers/audioplayers.dart';
 
 import 'log.dart';
 
+class _Track {
+  final String id;
+  final String file;
+  final double gain;
+  final AudioPlayer player;
+  StreamSubscription<PlayerState>? sub;
+  bool loaded = false;
+  bool started = false;
+
+  _Track(this.id, this.file, this.gain) : player = AudioPlayer(playerId: id);
+}
+
 class Sfx {
   Sfx._();
 
@@ -14,12 +26,14 @@ class Sfx {
   static const int _defaultGapMs = 45;
   static const int _defaultHoldMs = 150;
   static const int _maxWaitMs = 1800;
-  static const int _duckMs = 900;
-  static const double _duckLevel = 0.35;
+  static const int _duckTickMs = 40;
+  static const double _duckAttack = 0.6;
+  static const double _duckRelease = 0.12;
+  static const double _gameMusicGain = 0.6;
   static const int _maxDealTicks = 60;
   static const int dealLandMs = 240;
   static const int playLandMs = 240;
-  static const int _dangerLeadMs = 170;
+  static const int _cardSfxLeadMs = 170;
   static const int resultLeadMs = 650;
 
   static const List<String> _dealNames = ['deal_a', 'deal_b', 'deal_c'];
@@ -31,9 +45,10 @@ class Sfx {
     'deal_a': 'deal_a.wav',
     'deal_b': 'deal_b.wav',
     'deal_c': 'deal_c.wav',
-    'color_pick': 'color_pick.wav',
     'timer_low': 'timer_low.wav',
-    'danger': 'danger.wav',
+    'wild_cards': 'wild_cards.wav',
+    'action_cards': 'action_cards.mp3',
+    'swap_pass_cards': 'swap_pass_cards.mp3',
     'uno': 'uno.wav',
     'win_round': 'win_round.mp3',
     'win_match': 'win_match.mp3',
@@ -44,7 +59,9 @@ class Sfx {
     'click': 2,
     'card_play': 3,
     'card_draw': 2,
-    'danger': 2,
+    'wild_cards': 2,
+    'action_cards': 2,
+    'swap_pass_cards': 2,
     'deal_a': 2,
     'deal_b': 2,
     'deal_c': 2,
@@ -54,7 +71,9 @@ class Sfx {
     'click': 30,
     'card_play': 60,
     'card_draw': 90,
-    'danger': 300,
+    'wild_cards': 300,
+    'action_cards': 300,
+    'swap_pass_cards': 300,
     'uno': 600,
     'deal_a': 20,
     'deal_b': 20,
@@ -64,41 +83,76 @@ class Sfx {
   static const Map<String, int> _holdMs = {
     'card_play': 150,
     'card_draw': 450,
-    'color_pick': 500,
     'uno': 900,
-    'danger': 650,
+    'wild_cards': 650,
+    'action_cards': 650,
+    'swap_pass_cards': 800,
     'timer_low': 0,
     'win_round': 0,
     'win_match': 0,
     'lose_match': 0,
   };
 
+  static const Map<String, double> _duckLevels = {
+    'card_play': 0.6,
+    'card_draw': 0.6,
+    'deal_a': 0.75,
+    'deal_b': 0.75,
+    'deal_c': 0.75,
+    'wild_cards': 0.35,
+    'action_cards': 0.4,
+    'swap_pass_cards': 0.4,
+    'uno': 0.3,
+    'timer_low': 0.55,
+    'win_round': 0.2,
+    'win_match': 0.2,
+    'lose_match': 0.2,
+  };
+
+  static const Map<String, int> _duckHoldMs = {
+    'card_play': 300,
+    'card_draw': 700,
+    'deal_a': 160,
+    'deal_b': 160,
+    'deal_c': 160,
+    'wild_cards': 800,
+    'action_cards': 800,
+    'swap_pass_cards': 900,
+    'uno': 1500,
+    'timer_low': 1200,
+    'win_round': 2800,
+    'win_match': 6000,
+    'lose_match': 3400,
+  };
+
   final Map<String, AudioPool> _pools = {};
   final Map<String, int> _lastMs = {};
   final Set<Timer> _timers = {};
   Timer? _duckTimer;
-  final AudioPlayer _music = AudioPlayer(playerId: 'music');
+  final _Track _menu = _Track('music', 'music.mp3', 1.0);
+  final _Track _game = _Track('bgm_game', 'bgm_game.mp3', _gameMusicGain);
   final Stopwatch _clock = Stopwatch()..start();
 
-  StreamSubscription<PlayerState>? _stateSub;
   Timer? _watchdog;
   Future<void>? _initFuture;
 
   bool _ready = false;
-  bool _musicLoaded = false;
-  bool _musicStarted = false;
   bool _paused = false;
   bool _busy = false;
   bool _again = false;
   bool _inGame = false;
   int _laneFree = 0;
   double _duck = 1.0;
+  double _duckTarget = 1.0;
+  int _duckUntil = 0;
   bool sfxOn = true;
   bool musicOn = true;
   double sfxVol = 1.0;
   double musicVol = 0.5;
 
-  bool get _wantMusic => musicOn && !_paused && !_inGame;
+  bool get _wantMenu => musicOn && !_paused && !_inGame;
+  bool get _wantGame => musicOn && !_paused && _inGame;
+  bool get _anyMusicLoaded => _menu.loaded || _game.loaded;
 
   static int dealStepMs(int cards) {
     if (cards <= 0) return 55;
@@ -108,9 +162,21 @@ class Sfx {
     return s;
   }
 
-  static bool isDanger(String type, int value) {
-    if (type == 'num') return value == 0 || value == 7;
-    return true;
+  static const Set<String> _wildTypes = {'wrev4', 'wdraw6', 'wdraw10', 'roulette'};
+  static const Set<String> _actionTypes = {
+    'draw2',
+    'skip',
+    'draw4',
+    'reverse',
+    'discardall',
+    'skipall',
+  };
+
+  static String? cardSound(String type, int value) {
+    if (_wildTypes.contains(type)) return 'wild_cards';
+    if (_actionTypes.contains(type)) return 'action_cards';
+    if (type == 'num' && (value == 0 || value == 7)) return 'swap_pass_cards';
+    return null;
   }
 
   Future<void> init() {
@@ -147,48 +213,56 @@ class Sfx {
       }
     }
 
-    try {
-      await _music.setReleaseMode(ReleaseMode.loop);
-      await _music.setPlayerMode(PlayerMode.mediaPlayer);
-      await _music.setAudioContext(
-        AudioContextConfig(
-          focus: AudioContextConfigFocus.mixWithOthers,
-          stayAwake: false,
-        ).build(),
-      );
-      await _music.setSource(AssetSource('${_dir}music.mp3'));
-      _musicLoaded = true;
-      AppLog.i('audio', 'music load ok');
-    } catch (e, st) {
-      _musicLoaded = false;
-      AppLog.e('audio', 'music load gagal', e, st);
-    }
-
-    _stateSub = _music.onPlayerStateChanged.listen((s) {
-      AppLog.i('audio', 'music state: ${s.name}');
-      if (_ready && _wantMusic && _musicStarted) {
-        if (s == PlayerState.stopped || s == PlayerState.completed) {
-          _musicStarted = false;
-          unawaited(_applyMusic());
-        }
+    for (final t in [_menu, _game]) {
+      try {
+        await t.player.setReleaseMode(ReleaseMode.loop);
+        await t.player.setPlayerMode(PlayerMode.mediaPlayer);
+        await t.player.setAudioContext(
+          AudioContextConfig(
+            focus: AudioContextConfigFocus.mixWithOthers,
+            stayAwake: false,
+          ).build(),
+        );
+        await t.player.setSource(AssetSource('$_dir${t.file}'));
+        t.loaded = true;
+        AppLog.i('audio', 'music load ok: ${t.id} (${t.file})');
+      } catch (e, st) {
+        t.loaded = false;
+        AppLog.e('audio', 'music load gagal: ${t.id}', e, st);
       }
-    }, onError: (Object e, StackTrace st) {
-      AppLog.e('audio', 'music stream error', e, st);
-    });
+      t.sub = t.player.onPlayerStateChanged.listen((s) {
+        AppLog.i('audio', '${t.id} state: ${s.name}');
+        if (_ready && t.started && _wantTrack(t)) {
+          if (s == PlayerState.stopped || s == PlayerState.completed) {
+            t.started = false;
+            unawaited(_applyMusic());
+          }
+        }
+      }, onError: (Object e, StackTrace st) {
+        AppLog.e('audio', '${t.id} stream error', e, st);
+      });
+    }
 
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) => _check());
     _ready = true;
     AppLog.i('audio',
-        'init selesai sfx=${_pools.length}/${_files.length} music=$_musicLoaded');
+        'init selesai sfx=${_pools.length}/${_files.length} menu=${_menu.loaded} game=${_game.loaded}');
     await _applyMusic();
   }
 
+  bool _wantTrack(_Track t) => identical(t, _menu) ? _wantMenu : _wantGame;
+
   void _check() {
-    if (!_ready || !_musicLoaded || !_wantMusic || _busy) return;
-    if (_music.state != PlayerState.playing) {
-      AppLog.w('audio', 'watchdog: musik tidak playing (${_music.state.name}), nyalakan ulang');
-      _musicStarted = false;
-      unawaited(_applyMusic());
+    if (!_ready || !_anyMusicLoaded || _busy) return;
+    for (final t in [_menu, _game]) {
+      if (!t.loaded || !_wantTrack(t)) continue;
+      if (t.player.state != PlayerState.playing) {
+        AppLog.w('audio',
+            'watchdog: ${t.id} tidak playing (${t.player.state.name}), nyalakan ulang');
+        t.started = false;
+        unawaited(_applyMusic());
+        return;
+      }
     }
   }
 
@@ -226,12 +300,39 @@ class Sfx {
   void setInGame(bool v) {
     if (_inGame == v) return;
     _inGame = v;
-    AppLog.i('audio', v ? 'masuk game, musik dihentikan' : 'keluar game, musik menu lanjut');
+    AppLog.i('audio', v ? 'masuk game, ganti ke bgm_game' : 'keluar game, musik menu lanjut');
+    _duck = 0.0;
+    _duckTarget = 1.0;
+    _duckUntil = 0;
     unawaited(_applyMusic());
+    _startDuckTimer();
+  }
+
+  double _volFor(_Track t) =>
+      (musicVol * t.gain * _duck).clamp(0.0, 1.0).toDouble();
+
+  Future<void> _applyTrack(_Track t, bool want) async {
+    if (!t.loaded) return;
+    final vol = _volFor(t);
+    await t.player.setVolume(vol);
+    final st = t.player.state;
+    if (want) {
+      if (!t.started || st == PlayerState.stopped || st == PlayerState.completed) {
+        await t.player.play(AssetSource('$_dir${t.file}'), volume: vol);
+        t.started = true;
+        AppLog.i('audio', '${t.id} play');
+      } else if (st == PlayerState.paused) {
+        await t.player.resume();
+        AppLog.i('audio', '${t.id} resume');
+      }
+    } else if (st == PlayerState.playing) {
+      await t.player.pause();
+      AppLog.i('audio', '${t.id} pause');
+    }
   }
 
   Future<void> _applyMusic() async {
-    if (!_ready || !_musicLoaded) return;
+    if (!_ready || !_anyMusicLoaded) return;
     if (_busy) {
       _again = true;
       return;
@@ -240,26 +341,12 @@ class Sfx {
     try {
       do {
         _again = false;
-        await _music.setVolume((musicVol * _duck).clamp(0.0, 1.0).toDouble());
-        final want = _wantMusic;
-        final st = _music.state;
-        if (want) {
-          if (!_musicStarted || st == PlayerState.stopped || st == PlayerState.completed) {
-            await _music.play(AssetSource('${_dir}music.mp3'),
-                volume: (musicVol * _duck).clamp(0.0, 1.0).toDouble());
-            _musicStarted = true;
-            AppLog.i('audio', 'music play');
-          } else if (st == PlayerState.paused) {
-            await _music.resume();
-            AppLog.i('audio', 'music resume');
-          }
-        } else if (st == PlayerState.playing) {
-          await _music.pause();
-          AppLog.i('audio', 'music pause');
-        }
+        await _applyTrack(_menu, _wantMenu);
+        await _applyTrack(_game, _wantGame);
       } while (_again);
     } catch (e, st) {
-      _musicStarted = false;
+      _menu.started = false;
+      _game.started = false;
       AppLog.e('audio', 'apply music gagal', e, st);
     } finally {
       _busy = false;
@@ -270,7 +357,7 @@ class Sfx {
 
   void playLater(String name, int ms) => _enqueue(name, ms);
 
-  void playDanger() => _enqueue('danger', playLandMs + _dangerLeadMs);
+  void playCardSound(String name) => _enqueue(name, playLandMs + _cardSfxLeadMs);
 
   void playLanding() => _enqueue('card_play', playLandMs);
 
@@ -337,7 +424,7 @@ class Sfx {
     final last = _lastMs[name];
     if (last != null && now - last < (_gapMs[name] ?? _defaultGapMs)) return;
     _lastMs[name] = now;
-    if (name == 'danger') _duckMusic();
+    _duckMusic(name);
     try {
       pool.start(volume: sfxVol).then((_) {}, onError: (Object e, StackTrace st) {
         AppLog.e('audio', 'sfx start gagal: $name', e, st);
@@ -347,15 +434,48 @@ class Sfx {
     }
   }
 
-  void _duckMusic() {
-    if (!_musicLoaded || !_wantMusic) return;
-    _duck = _duckLevel;
-    unawaited(_applyMusic());
-    _duckTimer?.cancel();
-    _duckTimer = Timer(const Duration(milliseconds: _duckMs), () {
-      _duck = 1.0;
-      unawaited(_applyMusic());
-    });
+  void _duckMusic(String name) {
+    final level = _duckLevels[name];
+    if (level == null || !_anyMusicLoaded || !musicOn) return;
+    final now = _clock.elapsedMilliseconds;
+    if (now >= _duckUntil) {
+      _duckTarget = level;
+    } else if (level < _duckTarget) {
+      _duckTarget = level;
+    }
+    final until = now + (_duckHoldMs[name] ?? 300);
+    if (until > _duckUntil) _duckUntil = until;
+    _startDuckTimer();
+  }
+
+  void _startDuckTimer() {
+    if (_duckTimer != null) return;
+    _duckTimer = Timer.periodic(const Duration(milliseconds: _duckTickMs), (_) => _duckTick());
+  }
+
+  void _duckTick() {
+    final now = _clock.elapsedMilliseconds;
+    if (now >= _duckUntil) _duckTarget = 1.0;
+    final diff = _duckTarget - _duck;
+    if (diff.abs() < 0.01) {
+      _duck = _duckTarget;
+    } else {
+      _duck += diff * (diff < 0 ? _duckAttack : _duckRelease);
+    }
+    _pushVolume();
+    if (_duck == 1.0 && _duckTarget == 1.0) {
+      _duckTimer?.cancel();
+      _duckTimer = null;
+    }
+  }
+
+  void _pushVolume() {
+    for (final t in [_menu, _game]) {
+      if (!t.loaded || !t.started || t.player.state != PlayerState.playing) continue;
+      t.player.setVolume(_volFor(t)).catchError((Object e, StackTrace st) {
+        AppLog.e('audio', 'set volume gagal: ${t.id}', e, st);
+      });
+    }
   }
 
   Future<void> dispose() async {
@@ -364,11 +484,14 @@ class Sfx {
     }
     _timers.clear();
     _duckTimer?.cancel();
+    _duckTimer = null;
     _watchdog?.cancel();
-    await _stateSub?.cancel();
-    try {
-      await _music.dispose();
-    } catch (_) {}
+    for (final t in [_menu, _game]) {
+      await t.sub?.cancel();
+      try {
+        await t.player.dispose();
+      } catch (_) {}
+    }
     for (final p in _pools.values) {
       try {
         await p.dispose();
