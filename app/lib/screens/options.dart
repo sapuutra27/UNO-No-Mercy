@@ -5,6 +5,7 @@ import '../models.dart';
 import '../settings.dart';
 import '../widgets/nm_ui.dart';
 import '../widgets/uno_card.dart';
+import '../lang.dart';
 
 class OptionsScreen extends StatelessWidget {
   final AppSettings settings;
@@ -37,7 +38,7 @@ class OptionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NmScaffold(
-      title: 'Options',
+      title: tr('Options', 'Opsi'),
       onBack: onBack,
       dim: true,
       child: NmScroll(
@@ -48,12 +49,12 @@ class OptionsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NmSection('Tampilan'),
+                NmSection(tr('Display', 'Tampilan')),
                 _preview(settings.cardScale),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Text('Ukuran kartu'),
+                    Text(tr('Card size', 'Ukuran kartu')),
                     Expanded(
                       child: Slider(
                         value: settings.cardScale,
@@ -75,7 +76,7 @@ class OptionsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text('Warna aksen'),
+                Text(tr('Accent color', 'Warna aksen')),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 14,
@@ -109,13 +110,13 @@ class OptionsScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Cahaya warna kartu teratas'),
+                  title: Text(tr('Top card color glow', 'Cahaya warna kartu teratas')),
                   value: settings.glow,
                   onChanged: settings.setGlow,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Urutkan kartu otomatis'),
+                  title: Text(tr('Auto-sort cards', 'Urutkan kartu otomatis')),
                   value: settings.autoSort,
                   onChanged: settings.setAutoSort,
                 ),
@@ -128,16 +129,16 @@ class OptionsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NmSection('Suara'),
+                NmSection(tr('Sound', 'Suara')),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Musik latar'),
+                  title: Text(tr('Background music', 'Musik latar')),
                   value: settings.musicOn,
                   onChanged: settings.setMusicOn,
                 ),
                 Row(
                   children: [
-                    const Text('Volume musik'),
+                    Text(tr('Music volume', 'Volume musik')),
                     Expanded(
                       child: Slider(
                         value: settings.musicVol,
@@ -149,13 +150,13 @@ class OptionsScreen extends StatelessWidget {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Efek suara'),
+                  title: Text(tr('Sound effects', 'Efek suara')),
                   value: settings.sfxOn,
                   onChanged: settings.setSfxOn,
                 ),
                 Row(
                   children: [
-                    const Text('Volume efek'),
+                    Text(tr('Effects volume', 'Volume efek')),
                     Expanded(
                       child: Slider(
                         value: settings.sfxVol,
@@ -177,8 +178,18 @@ class OptionsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                NmSection(tr('Language', 'Bahasa')),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment<bool>(value: false, label: Text('English')),
+                    ButtonSegment<bool>(value: true, label: Text('Indonesia')),
+                  ],
+                  selected: {appIndonesian},
+                  onSelectionChanged: (s) => settings.setIndonesian(s.first),
+                ),
+                const SizedBox(height: 14),
                 const NmSection('Single Player'),
-                const Text('Kecepatan bot'),
+                Text(tr('Bot speed', 'Kecepatan bot')),
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
                   segments: [
@@ -196,7 +207,7 @@ class OptionsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           NmBoard(
-            label: 'Kembalikan default',
+            label: tr('Restore defaults', 'Kembalikan default'),
             center: true,
             onTap: settings.reset,
           ),

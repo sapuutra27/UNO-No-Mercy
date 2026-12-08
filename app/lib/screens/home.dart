@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../net.dart';
 import '../widgets/nm_ui.dart';
+import '../lang.dart';
 
 class HomeScreen extends StatefulWidget {
   final GameClient client;
@@ -39,7 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _host() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _hint = 'Isi nama dulu.');
+      setState(() => _hint = tr('Enter your name first.', 'Isi nama dulu.'));
       return;
     }
     setState(() {
@@ -59,15 +60,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = _name.text.trim();
     final server = _server.text.trim();
     if (name.isEmpty) {
-      setState(() => _hint = 'Isi nama dulu.');
+      setState(() => _hint = tr('Enter your name first.', 'Isi nama dulu.'));
       return;
     }
     if (server.isEmpty) {
-      setState(() => _hint = 'Isi alamat server dulu.');
+      setState(() => _hint = tr('Enter the server address first.', 'Isi alamat server dulu.'));
       return;
     }
     if (!create && _code.text.trim().length < 4) {
-      setState(() => _hint = 'Masukkan kode room.');
+      setState(() => _hint = tr('Enter the room code.', 'Masukkan kode room.'));
       return;
     }
     setState(() => _hint = null);
@@ -112,22 +113,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 TextField(
                   controller: _name,
                   maxLength: 16,
-                  decoration: const InputDecoration(
-                    labelText: 'Namamu',
+                  decoration: InputDecoration(
+                    labelText: tr('Your name', 'Namamu'),
                     counterText: '',
                   ),
                 ),
                 const SizedBox(height: 16),
                 NmBoard(
-                  label: 'Host Game',
+                  label: tr('Host Game', 'Jadi Host'),
                   subtitle: 'WiFi / Hotspot',
                   primary: true,
                   center: true,
                   onTap: busy ? null : _host,
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'HP ini jadi server. Teman satu WiFi atau hotspot gabung lewat alamat yang tampil di lobi.',
+                Text(
+                  tr('This phone becomes the server. Friends on the same WiFi or hotspot join with the address shown in the lobby.', 'HP ini jadi server. Teman satu WiFi atau hotspot gabung lewat alamat yang tampil di lobi.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: Colors.white54),
                 ),
@@ -140,18 +141,18 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const NmSection('Atau gabung / buat di server'),
+                NmSection(tr('Or join / create on a server', 'Atau gabung / buat di server')),
                 TextField(
                   controller: _server,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat server (IP host atau wss://...)',
-                    helperText: 'Contoh: 192.168.43.1:8080',
+                  decoration: InputDecoration(
+                    labelText: tr('Server address (host IP or wss://...)', 'Alamat server (IP host atau wss://...)'),
+                    helperText: tr('Example: 192.168.43.1:8080', 'Contoh: 192.168.43.1:8080'),
                   ),
                 ),
                 const SizedBox(height: 16),
                 NmBoard(
-                  label: 'Buat Room',
+                  label: tr('Create Room', 'Buat Room'),
                   center: true,
                   shadow: kNmGreen,
                   onTap: busy ? null : () => _go(true),
@@ -163,14 +164,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   textCapitalization: TextCapitalization.characters,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 22, letterSpacing: 6),
-                  decoration: const InputDecoration(
-                    labelText: 'Kode room',
+                  decoration: InputDecoration(
+                    labelText: tr('Room code', 'Kode room'),
                     counterText: '',
                   ),
                 ),
                 const SizedBox(height: 14),
                 NmBoard(
-                  label: 'Gabung',
+                  label: tr('Join', 'Gabung'),
                   center: true,
                   shadow: kNmRed,
                   onTap: busy ? null : () => _go(false),
@@ -180,12 +181,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 16),
           if (c.connecting)
-            const Column(
+            Column(
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 10),
                 Text(
-                  'Menghubungkan... server gratis bisa butuh 30-60 detik untuk bangun.',
+                  tr('Connecting... free servers may take 30-60 seconds to wake up.', 'Menghubungkan... server gratis bisa butuh 30-60 detik untuk bangun.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Colors.white60),
                 ),
@@ -198,8 +199,8 @@ class _HomeScreenState extends State<HomeScreen> {
               style: const TextStyle(color: Colors.redAccent),
             ),
           const SizedBox(height: 24),
-          const Text(
-            'Fan project tidak resmi. UNO adalah merek dagang Mattel.\nApp Developer: TwentySeven',
+          Text(
+            tr('Unofficial fan project. UNO is a Mattel trademark.\nApp Developer: TwentySeven', 'Fan project tidak resmi. UNO adalah merek dagang Mattel.\nApp Developer: TwentySeven'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: Colors.white38),
           ),
@@ -224,12 +225,12 @@ class ReconnectScreen extends StatelessWidget {
           children: [
             const CircularProgressIndicator(),
             const SizedBox(height: 16),
-            const Text('Menyambung ulang ke room...'),
+            Text(tr('Reconnecting to the room...', 'Menyambung ulang ke room...')),
             const SizedBox(height: 20),
             SizedBox(
               width: 180,
               child: NmBoard(
-                label: 'Batal',
+                label: tr('Cancel', 'Batal'),
                 center: true,
                 onTap: client.cancelSession,
               ),

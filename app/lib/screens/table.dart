@@ -13,6 +13,7 @@ import '../widgets/fly_card.dart';
 import '../widgets/nm_ui.dart' show nmAccent;
 import '../widgets/seat_layout.dart';
 import '../widgets/uno_card.dart';
+import '../lang.dart';
 
 class TableScreen extends StatefulWidget {
   final GameSession client;
@@ -127,6 +128,43 @@ class _TurnBarState extends State<_TurnBar>
           ),
         );
       },
+    );
+  }
+}
+
+class _SpinIcon extends StatefulWidget {
+  final bool clockwise;
+
+  const _SpinIcon({required this.clockwise});
+
+  @override
+  State<_SpinIcon> createState() => _SpinIconState();
+}
+
+class _SpinIconState extends State<_SpinIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final turns = widget.clockwise
+        ? _c
+        : Tween<double>(begin: 1, end: 0).animate(_c);
+    return RotationTransition(
+      turns: turns,
+      child: Icon(
+        widget.clockwise ? Icons.rotate_right : Icons.rotate_left,
+        size: 20,
+      ),
     );
   }
 }
@@ -454,7 +492,7 @@ class _TableScreenState extends State<TableScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Pilih warna'),
+        title: Text(tr('Choose a color', 'Pilih warna')),
         content: Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -485,11 +523,11 @@ class _TableScreenState extends State<TableScreen> {
     return showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Tukar kartu dengan siapa?'),
+        title: Text(tr('Swap hands with whom?', 'Tukar kartu dengan siapa?')),
         children: others.map((s) {
           return SimpleDialogOption(
             onPressed: () => Navigator.of(ctx).pop(s.pid),
-            child: Text('${c.nameOf(s.pid)} (${s.count} kartu)'),
+            child: Text(tr('${c.nameOf(s.pid)} (${s.count} cards)', '${c.nameOf(s.pid)} (${s.count} kartu)')),
           );
         }).toList(),
       ),
@@ -536,7 +574,7 @@ class _TableScreenState extends State<TableScreen> {
   Widget _avatar(String? url, String initial, String name) {
     if (url == null) return _initialText(initial);
     return ClipOval(
-      child: Image.network(
+      child: Image.asset(
         url,
         width: 30,
         height: 30,
@@ -544,8 +582,6 @@ class _TableScreenState extends State<TableScreen> {
         cacheWidth: 90,
         gaplessPlayback: true,
         errorBuilder: (_, __, ___) => BotFace(name: name, size: 30),
-        loadingBuilder: (_, child, progress) =>
-            progress == null ? child : BotFace(name: name, size: 30),
       ),
     );
   }
@@ -715,10 +751,9 @@ class _TableScreenState extends State<TableScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(g.dir == 1 ? Icons.rotate_right : Icons.rotate_left,
-                  size: 20),
+              _SpinIcon(clockwise: g.dir == 1),
               const SizedBox(width: 6),
-              Text('Warna: ${colorName(g.color)}'),
+              Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
             ],
           ),
           if (g.pending > 0)
@@ -732,7 +767,7 @@ class _TableScreenState extends State<TableScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Tumpukan +${g.pending}',
+                  tr('Stack +${g.pending}', 'Tumpukan +${g.pending}'),
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 16,
@@ -897,6 +932,52 @@ class _TableScreenState extends State<TableScreen> {
 
   Widget _status(GameView g, bool myTurn) {
     final c = widget.client;
+    final out = g.seats.any((s) => s.pid == c.pid && s.out);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _statusRow(g, myTurn),
+        if (c.isLocal && out && g.winner == null) _speedPicker(),
+      ],
+    );
+  }
+
+  Widget _speedPicker() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: AnimatedBuilder(
+        animation: widget.settings,
+        builder: (_, __) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              tr('Bot speed', 'Kecepatan bot'),
+              style: TextStyle(fontSize: 12, color: Colors.white54),
+            ),
+            const SizedBox(height: 6),
+            SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (var i = 0; i < AppSettings.speedNames.length; i++)
+                  ButtonSegment<int>(
+                    value: i,
+                    label: Text(AppSettings.speedNames[i]),
+                  ),
+              ],
+              selected: {widget.settings.botSpeed},
+              onSelectionChanged: (v) {
+                Sfx.instance.play('click');
+                widget.settings.setBotSpeed(v.first);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusRow(GameView g, bool myTurn) {
+    final c = widget.client;
     final over = g.winner != null;
     final canDraw = myTurn && !g.drewThisTurn && !over;
     final mustPlay = myTurn && g.drewThisTurn && !over;
@@ -905,16 +986,16 @@ class _TableScreenState extends State<TableScreen> {
     final unoMine = !over && g.unoPid != null && g.unoPid == c.pid;
     final canCatch = !over && !amOut && g.unoPid != null && g.unoPid != c.pid;
     final score = mine.isEmpty ? 0 : mine.first.score;
-    final roundText = 'Ronde ${g.round}  ·  $score/$targetScore';
+    final roundText = tr('Round ${g.round}  ·  $score/$targetScore', 'Ronde ${g.round}  ·  $score/$targetScore');
     String text;
     if (over) {
-      text = 'Permainan selesai';
+      text = tr('Game over', 'Permainan selesai');
     } else if (mustPlay) {
-      text = 'Mainkan kartu yang baru ditarik';
+      text = tr('Play the card you just drew', 'Mainkan kartu yang baru ditarik');
     } else if (myTurn) {
-      text = 'Giliranmu!';
+      text = tr('Your turn!', 'Giliranmu!');
     } else {
-      text = 'Giliran ${c.nameOf(g.turn)}';
+      text = tr('${c.nameOf(g.turn)}'s turn', 'Giliran ${c.nameOf(g.turn)}');
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -922,7 +1003,7 @@ class _TableScreenState extends State<TableScreen> {
         children: [
           if (c.isLocal)
             IconButton(
-              tooltip: 'Keluar',
+              tooltip: tr('Quit', 'Keluar'),
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(Icons.logout, size: 20),
             ),
@@ -989,7 +1070,7 @@ class _TableScreenState extends State<TableScreen> {
                 Sfx.instance.play('click');
                 c.catchUno();
               },
-              child: const Text('Tangkap UNO'),
+              child: Text(tr('Catch UNO', 'Tangkap UNO')),
             ),
             const SizedBox(width: 8),
           ],
@@ -1009,7 +1090,7 @@ class _TableScreenState extends State<TableScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              child: Text(g.pending > 0 ? 'Tarik ${g.pending}' : 'Tarik'),
+              child: Text(g.pending > 0 ? tr('Draw ${g.pending}', 'Tarik ${g.pending}') : tr('Draw', 'Tarik')),
             ),
         ],
       ),
@@ -1070,16 +1151,16 @@ class _TableScreenState extends State<TableScreen> {
     final String title;
     if (over) {
       title = me
-          ? 'Kamu memenangkan pertandingan!'
-          : '${c.nameOf(id)} memenangkan pertandingan!';
+          ? tr('You won the match!', 'Kamu memenangkan pertandingan!')
+          : tr('${c.nameOf(id)} won the match!', '${c.nameOf(id)} memenangkan pertandingan!');
     } else {
       title = me
-          ? 'Kamu menang ronde ${g.round}!'
-          : '${c.nameOf(id)} menang ronde ${g.round}!';
+          ? tr('You won round ${g.round}!', 'Kamu menang ronde ${g.round}!')
+          : tr('${c.nameOf(id)} won round ${g.round}!', '${c.nameOf(id)} menang ronde ${g.round}!');
     }
     final label = c.isLocal
-        ? (over ? 'Pertandingan baru' : 'Ronde berikutnya')
-        : 'Kembali ke lobi';
+        ? (over ? tr('New match', 'Pertandingan baru') : tr('Next round', 'Ronde berikutnya'))
+        : tr('Back to lobby', 'Kembali ke lobi');
     return Positioned.fill(
       child: Container(
         color: Colors.black87,
@@ -1102,14 +1183,14 @@ class _TableScreenState extends State<TableScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '+${g.gain} poin untuk ${c.nameOf(id)}',
+                    tr('+${g.gain} points for ${c.nameOf(id)}', '+${g.gain} poin untuk ${c.nameOf(id)}'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: nmAccent(context).color),
                   ),
                   const SizedBox(height: 20),
                   for (final s in rows) _scoreRow(s, s.pid == id ? g.gain : 0),
                   Text(
-                    'Target $targetScore poin',
+                    tr('Target $targetScore points', 'Target $targetScore poin'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12, color: Colors.white54),
                   ),
@@ -1124,7 +1205,7 @@ class _TableScreenState extends State<TableScreen> {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: c.leave,
-                    child: Text(c.isLocal ? 'Menu utama' : 'Keluar'),
+                    child: Text(c.isLocal ? tr('Main menu', 'Menu utama') : tr('Quit', 'Keluar')),
                   ),
                 ],
               ),

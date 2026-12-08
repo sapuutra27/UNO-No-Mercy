@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/nm_ui.dart';
+import '../lang.dart';
 
 class MenuScreen extends StatefulWidget {
   final VoidCallback onPlay;
@@ -146,7 +147,7 @@ class _MenuScreenState extends State<MenuScreen>
             0,
             travel,
             NmBoard(
-              label: 'Play Game',
+              label: tr('Play Game', 'Main'),
               primary: true,
               onTap: widget.onPlay,
               cards: const [
@@ -164,7 +165,7 @@ class _MenuScreenState extends State<MenuScreen>
             1,
             travel,
             NmBoard(
-              label: 'Options',
+              label: tr('Options', 'Opsi'),
               shadow: kNmBlue,
               onTap: widget.onOptions,
               cards: const [
@@ -181,7 +182,7 @@ class _MenuScreenState extends State<MenuScreen>
             2,
             travel,
             NmBoard(
-              label: 'Help',
+              label: tr('Help', 'Bantuan'),
               shadow: kNmYellow,
               onTap: widget.onHelp,
               cards: const [
@@ -199,7 +200,7 @@ class _MenuScreenState extends State<MenuScreen>
             3,
             travel,
             NmBoard(
-              label: 'Credits',
+              label: tr('Credits', 'Kredit'),
               shadow: kNmGreen,
               onTap: widget.onCredits,
               cards: const [
@@ -217,7 +218,7 @@ class _MenuScreenState extends State<MenuScreen>
             4,
             travel,
             NmBoard(
-              label: 'Exit',
+              label: tr('Exit', 'Keluar'),
               shadow: kNmRed,
               onTap: widget.onExit,
               cards: const [
@@ -232,8 +233,8 @@ class _MenuScreenState extends State<MenuScreen>
           const SizedBox(height: 22),
           FadeTransition(
             opacity: _foot,
-            child: const Text(
-              'Fan project tidak resmi. UNO adalah merek dagang Mattel.',
+            child: Text(
+              tr('Unofficial fan project. UNO is a Mattel trademark.', 'Fan project tidak resmi. UNO adalah merek dagang Mattel.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 10, color: Color(0xFF8A8A92)),
             ),
@@ -268,7 +269,7 @@ class PlayModeScreen extends StatelessWidget {
           const SizedBox(height: 34),
           NmBoard(
             label: 'Single Player',
-            subtitle: 'Lawan bot, 1 sampai 6 bot',
+            subtitle: tr('Play against 1 to 6 bots', 'Lawan bot, 1 sampai 6 bot'),
             primary: true,
             big: true,
             onTap: onSingle,
@@ -284,7 +285,7 @@ class PlayModeScreen extends StatelessWidget {
           const SizedBox(height: 20),
           NmBoard(
             label: 'Multiplayer',
-            subtitle: 'Room online (mode test)',
+            subtitle: tr('Online room (test mode)', 'Room online (mode test)'),
             big: true,
             shadow: kNmBlue,
             onTap: onMulti,

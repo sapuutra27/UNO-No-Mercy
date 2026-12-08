@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/nm_ui.dart';
+import '../lang.dart';
 
 class CreditsScreen extends StatelessWidget {
   final VoidCallback onBack;
@@ -35,7 +36,7 @@ class CreditsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NmScaffold(
-      title: 'Credits',
+      title: tr('Credits', 'Kredit'),
       onBack: onBack,
       dim: true,
       child: NmScroll(
@@ -47,17 +48,16 @@ class CreditsScreen extends StatelessWidget {
             shadow: kNmYellow,
             child: Column(
               children: [
-                _row(context, 'Original game',
-                    'Mattel\nUNO dan UNO Show \'em No Mercy'),
+                _row(context, tr('Original game', 'Original game'),
+                    tr('Mattel\nUNO and UNO Show \'em No Mercy', 'Mattel\nUNO dan UNO Show \'em No Mercy')),
                 _row(context, 'App Developer', 'TwentySeven'),
-                _row(context, 'Dibuat dengan', 'Flutter, Node.js, ws'),
-                _row(context, 'Foto profil bot', 'randomuser.me'),
+                _row(context, 'Dibuat dengan', tr('Made with', 'Flutter, Node.js, ws')),
               ],
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Fan project tidak resmi untuk penggunaan pribadi bersama teman. Tidak berafiliasi dengan, didukung, atau disponsori oleh Mattel. UNO dan UNO Show \'em No Mercy adalah merek dagang Mattel, Inc. Seluruh hak atas game, nama, dan desain kartu asli milik pemiliknya masing-masing.',
+          Text(
+            tr('Unofficial fan project for private use with friends. Not affiliated with, endorsed or sponsored by Mattel. UNO and UNO Show \'em No Mercy are trademarks of Mattel, Inc. All rights to the original game, names and card designs belong to their owners.', 'Fan project tidak resmi untuk penggunaan pribadi bersama teman. Tidak berafiliasi dengan, didukung, atau disponsori oleh Mattel. UNO dan UNO Show \'em No Mercy adalah merek dagang Mattel, Inc. Seluruh hak atas game, nama, dan desain kartu asli milik pemiliknya masing-masing.'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: Colors.white60),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../net.dart';
 import '../widgets/nm_ui.dart';
+import '../lang.dart';
 
 class LobbyScreen extends StatelessWidget {
   final GameClient client;
@@ -27,13 +28,13 @@ class LobbyScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Center(child: NmLabel('Kode Room')),
+                Center(child: NmLabel(tr('Room Code', 'Kode Room'))),
                 const SizedBox(height: 12),
                 GestureDetector(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: r.code));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Kode disalin')),
+                      SnackBar(content: Text(tr('Code copied', 'Kode disalin'))),
                     );
                   },
                   child: NmPanel(
@@ -51,8 +52,8 @@ class LobbyScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Ketuk kode untuk menyalin, lalu bagikan ke temanmu',
+                Text(
+                  tr('Tap the code to copy it, then share it with friends', 'Ketuk kode untuk menyalin, lalu bagikan ke temanmu'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Colors.white60),
                 ),
@@ -65,7 +66,7 @@ class LobbyScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'ALAMAT SERVER UNTUK TEMAN',
+                          tr('SERVER ADDRESS FOR FRIENDS', 'ALAMAT SERVER UNTUK TEMAN'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
@@ -76,8 +77,8 @@ class LobbyScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         if (addrs.isEmpty)
-                          const Text(
-                            'Tidak ada WiFi/hotspot terdeteksi. Sambungkan WiFi atau nyalakan hotspot.',
+                          Text(
+                            tr('No WiFi/hotspot detected. Connect to WiFi or turn on your hotspot.', 'Tidak ada WiFi/hotspot terdeteksi. Sambungkan WiFi atau nyalakan hotspot.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
@@ -90,8 +91,8 @@ class LobbyScreen extends StatelessWidget {
                               onTap: () {
                                 Clipboard.setData(ClipboardData(text: a));
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Alamat disalin'),
+                                  SnackBar(
+                                    content: Text(tr('Address copied', 'Alamat disalin')),
                                   ),
                                 );
                               },
@@ -109,8 +110,8 @@ class LobbyScreen extends StatelessWidget {
                               ),
                             ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Ketuk untuk menyalin. Teman isi alamat ini dan kode room di Multiplayer.',
+                        Text(
+                          tr('Tap to copy. Friends enter this address and the room code in Multiplayer.', 'Ketuk untuk menyalin. Teman isi alamat ini dan kode room di Multiplayer.'),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 11, color: Colors.white54),
                         ),
@@ -119,7 +120,7 @@ class LobbyScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 16),
-                NmSection('Pemain (${r.members.length}/6)'),
+                NmSection(tr('Players (${r.members.length}/6)', 'Pemain (${r.members.length}/6)')),
                 Expanded(
                   child: NmPanel(
                     shadow: kNmGreen,
@@ -134,7 +135,7 @@ class LobbyScreen extends StatelessWidget {
                             color: m.online ? Colors.greenAccent : Colors.grey,
                           ),
                           title: Text(
-                            m.pid == c.pid ? '${m.name} (kamu)' : m.name,
+                            m.pid == c.pid ? tr('${m.name} (you)', '${m.name} (kamu)') : m.name,
                           ),
                           trailing: m.pid == r.host
                               ? const Icon(
@@ -151,23 +152,23 @@ class LobbyScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 if (isHost)
                   NmBoard(
-                    label: online >= 2 ? 'Mulai Game' : 'Menunggu pemain (min. 2)',
+                    label: online >= 2 ? tr('Start Game', 'Mulai Game') : tr('Waiting for players (min. 2)', 'Menunggu pemain (min. 2)'),
                     primary: true,
                     center: true,
                     onTap: online >= 2 ? c.start : null,
                   )
                 else
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(vertical: 14),
                     child: Text(
-                      'Menunggu host memulai game...',
+                      tr('Waiting for the host to start...', 'Menunggu host memulai game...'),
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70),
                     ),
                   ),
                 const SizedBox(height: 6),
                 NmBoard(
-                  label: 'Keluar room',
+                  label: tr('Leave room', 'Keluar room'),
                   center: true,
                   shadow: kNmRed,
                   onTap: c.leave,

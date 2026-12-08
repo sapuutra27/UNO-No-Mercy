@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../bot.dart';
 import '../settings.dart';
 import '../widgets/nm_ui.dart';
+import '../lang.dart';
 
 class SingleSetupScreen extends StatefulWidget {
   final String initialName;
@@ -42,7 +43,7 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
   void _start() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _hint = 'Isi nama dulu.');
+      setState(() => _hint = tr('Enter your name first.', 'Isi nama dulu.'));
       return;
     }
     widget.settings.setBotLevel(_level);
@@ -66,13 +67,13 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
                 TextField(
                   controller: _name,
                   maxLength: 16,
-                  decoration: const InputDecoration(
-                    labelText: 'Namamu',
+                  decoration: InputDecoration(
+                    labelText: tr('Your name', 'Namamu'),
                     counterText: '',
                   ),
                 ),
                 const SizedBox(height: 24),
-                const NmSection('Jumlah lawan'),
+                NmSection(tr('Opponents', 'Jumlah lawan')),
                 const SizedBox(height: 2),
                 Wrap(
                   spacing: 10,
@@ -88,11 +89,11 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Kamu + $_bots bot = ${_bots + 1} pemain',
+                  tr('You + $_bots bots = ${_bots + 1} players', 'Kamu + $_bots bot = ${_bots + 1} pemain'),
                   style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
                 const SizedBox(height: 24),
-                const NmSection('Tingkat kesulitan'),
+                NmSection(tr('Difficulty', 'Tingkat kesulitan')),
                 const SizedBox(height: 2),
                 Wrap(
                   spacing: 10,
@@ -108,7 +109,16 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  botProfiles[BotLevel.values[_level]]!.info,
+                  tr(
+                    const [
+                      'Bots often pick the wrong card, sometimes forget to stack, and rarely catch UNO.',
+                      'Bots play a balanced game with basic strategy.',
+                      'Bots rarely make mistakes, save wild cards and catch UNO quickly.',
+                      'Bots read opponent card counts and target players close to being out.',
+                      'No mercy. Bots attack as hard as possible, always catch UNO and never slip.',
+                    ][_level],
+                    botProfiles[BotLevel.values[_level]]!.info,
+                  ),
                   style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
               ],
@@ -116,7 +126,7 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
           ),
           const SizedBox(height: 22),
           NmBoard(
-            label: 'Mulai Game',
+            label: tr('Start Game', 'Mulai Game'),
             primary: true,
             center: true,
             onTap: _start,
