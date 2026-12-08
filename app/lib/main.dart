@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'audio.dart';
+import 'bot.dart';
 import 'host_server.dart';
 import 'local_game.dart';
 import 'log.dart';
 import 'net.dart';
 import 'settings.dart';
 import 'screens/credits.dart';
+import 'screens/help.dart';
 import 'screens/home.dart';
 import 'screens/lobby.dart';
 import 'screens/menu.dart';
@@ -120,7 +122,7 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
   }
 }
 
-enum AppPage { menu, play, single, multi, options, credits }
+enum AppPage { menu, play, single, multi, options, help, credits }
 
 class RootScreen extends StatefulWidget {
   final GameClient client;
@@ -208,15 +210,16 @@ class _RootScreenState extends State<RootScreen> {
     if (_stack.length > 1) setState(() => _stack.removeLast());
   }
 
-  void _startLocal(String name, int bots) {
+  void _startLocal(String name, int bots, BotLevel level) {
     _c.saveSettings(name, _c.serverUrl);
     final game = LocalGame(
       settings: widget.settings,
       playerName: name,
       bots: bots,
+      level: level,
       onExit: _closeLocal,
     );
-    AppLog.i('game', 'mulai single player, bot=$bots');
+    AppLog.i('game', 'mulai single player, bot=$bots, level=${level.name}');
     game.start();
     setState(() => _local = game);
   }
@@ -296,6 +299,7 @@ class _RootScreenState extends State<RootScreen> {
         return MenuScreen(
           onPlay: () => _go(AppPage.play),
           onOptions: () => _go(AppPage.options),
+          onHelp: () => _go(AppPage.help),
           onCredits: () => _go(AppPage.credits),
           onExit: _exitApp,
         );
@@ -308,6 +312,7 @@ class _RootScreenState extends State<RootScreen> {
       case AppPage.single:
         return SingleSetupScreen(
           initialName: _c.name,
+          settings: widget.settings,
           onStart: _startLocal,
           onBack: _pop,
         );
@@ -315,6 +320,8 @@ class _RootScreenState extends State<RootScreen> {
         return HomeScreen(client: _c, onBack: _pop, onHost: _startHost);
       case AppPage.options:
         return OptionsScreen(settings: widget.settings, onBack: _pop);
+      case AppPage.help:
+        return HelpScreen(onBack: _pop);
       case AppPage.credits:
         return CreditsScreen(onBack: _pop);
     }

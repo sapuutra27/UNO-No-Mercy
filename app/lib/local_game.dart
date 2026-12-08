@@ -18,11 +18,13 @@ class LocalGame extends GameSession {
   final AppSettings settings;
   final String playerName;
   final int botCount;
+  final BotLevel level;
   final VoidCallback onExit;
 
   final Random _rng = Random();
-  late final BotBrain _brain = BotBrain(_rng);
+  late final BotBrain _brain = BotBrain(_rng, level);
   final Map<String, String> _names = {};
+  final Map<String, String> _avatars = {};
   final List<String> _ids = [];
   final StreamController<String> _toasts = StreamController<String>.broadcast();
 
@@ -36,15 +38,19 @@ class LocalGame extends GameSession {
     required this.settings,
     required this.playerName,
     required int bots,
+    this.level = BotLevel.normal,
     required this.onExit,
   }) : botCount = bots.clamp(1, maxBots) {
     _ids.add(humanId);
     _names[humanId] = playerName;
     final names = pickBotNames(_rng, botCount);
+    final faces = pickBotAvatars(_rng, names);
     for (var i = 0; i < botCount; i++) {
       final id = 'bot${i + 1}';
       _ids.add(id);
       _names[id] = names[i];
+      final face = faces[names[i]];
+      if (face != null) _avatars[id] = face;
     }
   }
 
@@ -62,6 +68,9 @@ class LocalGame extends GameSession {
 
   @override
   String nameOf(String id) => _names[id] ?? 'Pemain';
+
+  @override
+  String? avatarOf(String id) => _avatars[id];
 
   void start() {
     _timer?.cancel();
@@ -175,7 +184,8 @@ class LocalGame extends GameSession {
     if (cur == humanId) return;
     e.events.clear();
     final risk = e.unoRisk;
-    if (risk != null && risk != cur && _rng.nextDouble() < 0.7) {
+    if (risk != null && risk != cur &&
+        _rng.nextDouble() < botProfiles[level]!.catchUno) {
       e.catchUno(cur);
       if (e.winner != null) {
         _publish();
@@ -196,7 +206,8 @@ class LocalGame extends GameSession {
     }
     if (err != null) err = e.draw(cur);
     if (err != null) e.pass(cur);
-    if (e.unoRisk == cur && _rng.nextDouble() < 0.85) e.callUno(cur);
+    if (e.unoRisk == cur &&
+        _rng.nextDouble() < botProfiles[level]!.callUno) e.callUno(cur);
     _publish();
   }
 

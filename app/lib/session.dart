@@ -9,6 +9,7 @@ abstract class GameSession extends ChangeNotifier {
   bool get isLocal;
 
   String nameOf(String id);
+  String? avatarOf(String id) => null;
   void play(UnoCard card, {String? color, String? target});
   void draw();
   void pass();

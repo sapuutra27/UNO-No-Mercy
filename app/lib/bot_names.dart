@@ -50,3 +50,31 @@ List<String> pickBotNames(Random rng, int count) {
   final pool = [..._boyNames, ..._girlNames]..shuffle(rng);
   return pool.take(count.clamp(0, pool.length)).toList();
 }
+
+const int _portraitCount = 100;
+
+String _portraitUrl(bool girl, int index) {
+  final folder = girl ? 'women' : 'men';
+  final n = index.clamp(0, _portraitCount - 1);
+  return 'https://randomuser.me/api/portraits/$folder/$n.jpg';
+}
+
+Map<String, String> pickBotAvatars(Random rng, List<String> names) {
+  final usedMen = <int>{};
+  final usedWomen = <int>{};
+  final out = <String, String>{};
+  for (final name in names) {
+    final girl = _girlNames.contains(name);
+    final used = girl ? usedWomen : usedMen;
+    if (used.length >= _portraitCount) continue;
+    var n = rng.nextInt(_portraitCount);
+    while (used.contains(n)) {
+      n = (n + 1) % _portraitCount;
+    }
+    used.add(n);
+    out[name] = _portraitUrl(girl, n);
+  }
+  return out;
+}
+
+bool isGirlName(String name) => _girlNames.contains(name);
