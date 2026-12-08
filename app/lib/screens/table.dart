@@ -9,6 +9,7 @@ import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
 import '../widgets/fly_card.dart';
+import '../widgets/nm_ui.dart' show nmAccent;
 import '../widgets/seat_layout.dart';
 import '../widgets/uno_card.dart';
 
@@ -120,7 +121,7 @@ class _TurnBarState extends State<_TurnBar>
             valueColor: AlwaysStoppedAnimation<Color>(
               low
                   ? Colors.redAccent
-                  : (widget.mine ? Colors.amber : Colors.white54),
+                  : (widget.mine ? nmAccent(context).color : Colors.white54),
             ),
           ),
         );
@@ -167,13 +168,28 @@ class _TableScreenState extends State<TableScreen> {
     _prev = widget.client.state;
     widget.client.addListener(_onState);
     _sub = widget.client.toasts.listen(_pushNotice);
-    if (_prev != null) _dealSound();
-    _armLow(_prev);
+    Sfx.instance.setInGame(true);
+    final first = _prev;
+    if (first != null) _dealSound(first);
+    _armLow(first);
   }
 
-  void _dealSound() {
-    Sfx.instance.play('shuffle');
-    Sfx.instance.playLater('card_deal', Sfx.dealGapMs);
+  int _freshCount(GameView g) {
+    var n = 0;
+    for (final s in _others(g)) {
+      final cnt = s.out ? 0 : s.count;
+      for (var k = 0; k < cnt; k++) {
+        if (!_seen.contains('o_${s.pid}_$k')) n++;
+      }
+    }
+    for (final c in g.hand) {
+      if (!_seen.contains('h_${c.id}')) n++;
+    }
+    return n;
+  }
+
+  void _dealSound(GameView g) {
+    Sfx.instance.dealTicks(_freshCount(g));
   }
 
   void _armLow(GameView? g) {
@@ -201,20 +217,21 @@ class _TableScreenState extends State<TableScreen> {
     final a = Sfx.instance;
     final me = widget.client.pid;
     if (g.round != p.round) {
-      _dealSound();
+      _dealSound(g);
       return;
     }
     if (g.winner != null && p.winner == null) {
+      if (g.top.id != p.top.id) a.playLanding();
       final mw = g.matchWinner;
       if (mw != null) {
-        a.play(mw == me ? 'win_match' : 'lose_match');
+        a.playLater(mw == me ? 'win_match' : 'lose_match', Sfx.resultLeadMs);
       } else if (g.winner == me) {
-        a.play('win_round');
+        a.playLater('win_round', Sfx.resultLeadMs);
       }
       return;
     }
     if (g.top.id != p.top.id) {
-      a.play('card_play');
+      a.playLanding();
       if (Sfx.isDanger(g.top.type, g.top.value)) a.playDanger();
     } else {
       var drew = g.hand.length > p.hand.length;
@@ -231,7 +248,6 @@ class _TableScreenState extends State<TableScreen> {
       if (drew) a.play('card_draw');
     }
     if (g.unoPid != null && g.unoPid != p.unoPid) a.play('uno');
-    if (g.winner == null && g.turn == me && p.turn != me) a.play('turn');
   }
 
   void _pushNotice(String text) {
@@ -293,6 +309,8 @@ class _TableScreenState extends State<TableScreen> {
     widget.client.removeListener(_onState);
     _sub?.cancel();
     _lowTimer?.cancel();
+    Sfx.instance.cancelPending();
+    Sfx.instance.setInGame(false);
     super.dispose();
   }
 
@@ -524,12 +542,17 @@ class _TableScreenState extends State<TableScreen> {
             color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
             border: Border.all(
               color: active
-                  ? Colors.amber
+                  ? nmAccent(context).color
                   : (heavy ? Colors.redAccent : Colors.white24),
               width: active ? 2 : 1,
             ),
             boxShadow: active
-                ? const [BoxShadow(color: Color(0x73FFC107), blurRadius: 10)]
+                ? [
+                    BoxShadow(
+                      color: nmAccent(context).color.withAlpha(0x73),
+                      blurRadius: 10,
+                    ),
+                  ]
                 : null,
           ),
           child: s.out
@@ -556,7 +579,7 @@ class _TableScreenState extends State<TableScreen> {
               fontWeight: FontWeight.w600,
               color: s.out
                   ? Colors.white38
-                  : (active ? Colors.amber : Colors.white),
+                  : (active ? nmAccent(context).color : Colors.white),
               shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
             ),
           ),
@@ -737,11 +760,12 @@ class _TableScreenState extends State<TableScreen> {
 
     final out = <Widget>[_centerBlock(g, myTurn, csc, blockTop, rowH, w)];
     final seenNow = <String>{};
+    final dealStep = Sfx.dealStepMs(_freshCount(g));
     var fresh = 0;
     Duration delayFor(String key) {
       seenNow.add(key);
       if (_seen.contains(key)) return Duration.zero;
-      final d = Duration(milliseconds: min(fresh, 10) * 60);
+      final d = Duration(milliseconds: fresh * dealStep);
       fresh++;
       return d;
     }
@@ -893,7 +917,7 @@ class _TableScreenState extends State<TableScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
-                    color: myTurn && !over ? Colors.amber : Colors.white70,
+                    color: myTurn && !over ? nmAccent(context).color : Colors.white70,
                   ),
                 ),
                 if (!over && g.turnMs > 0 && myTurn) ...[
@@ -905,7 +929,7 @@ class _TableScreenState extends State<TableScreen> {
                         Icon(
                           Icons.schedule,
                           size: 14,
-                          color: myTurn ? Colors.amber : Colors.white54,
+                          color: myTurn ? nmAccent(context).color : Colors.white54,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -950,8 +974,8 @@ class _TableScreenState extends State<TableScreen> {
             OutlinedButton(
               onPressed: c.draw,
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.amber,
-                side: const BorderSide(color: Colors.amber),
+                foregroundColor: nmAccent(context).color,
+                side: BorderSide(color: nmAccent(context).color),
                 shape: const StadiumBorder(),
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -989,8 +1013,8 @@ class _TableScreenState extends State<TableScreen> {
               if (gain > 0)
                 Text(
                   '+$gain  ',
-                  style: const TextStyle(
-                    color: Colors.amber,
+                  style: TextStyle(
+                    color: nmAccent(context).color,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1057,7 +1081,7 @@ class _TableScreenState extends State<TableScreen> {
                   Text(
                     '+${g.gain} poin untuk ${c.nameOf(id)}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.amber),
+                    style: TextStyle(color: nmAccent(context).color),
                   ),
                   const SizedBox(height: 20),
                   for (final s in rows) _scoreRow(s, s.pid == id ? g.gain : 0),

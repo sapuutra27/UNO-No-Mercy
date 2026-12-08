@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../widgets/nm_ui.dart';
 
-class MenuScreen extends StatelessWidget {
+class MenuScreen extends StatefulWidget {
   final VoidCallback onPlay;
   final VoidCallback onOptions;
   final VoidCallback onCredits;
   final VoidCallback onExit;
+
+  static bool _introPlayed = false;
 
   const MenuScreen({
     super.key,
@@ -17,70 +19,204 @@ class MenuScreen extends StatelessWidget {
   });
 
   @override
+  State<MenuScreen> createState() => _MenuScreenState();
+}
+
+class _MenuScreenState extends State<MenuScreen>
+    with SingleTickerProviderStateMixin {
+  static const int _totalMs = 2800;
+  static const int _logoStartMs = 250;
+  static const int _logoEndMs = 1250;
+  static const int _btnFirstMs = 1150;
+  static const int _btnStepMs = 270;
+  static const int _btnDurMs = 780;
+  static const int _footStartMs = 2100;
+
+  late final AnimationController _c;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _logoOpacity;
+  late final List<Animation<double>> _btn;
+  late final Animation<double> _foot;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: _totalMs),
+    );
+    _logoScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 3.4, end: 0.9)
+            .chain(CurveTween(curve: Curves.easeInQuad)),
+        weight: 62,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.9, end: 1.06)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 20,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.06, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 18,
+      ),
+    ]).animate(CurvedAnimation(
+      parent: _c,
+      curve: Interval(_logoStartMs / _totalMs, _logoEndMs / _totalMs),
+    ));
+    _logoOpacity = CurvedAnimation(
+      parent: _c,
+      curve: Interval(
+        _logoStartMs / _totalMs,
+        (_logoStartMs + 380) / _totalMs,
+        curve: Curves.easeOut,
+      ),
+    );
+    _btn = [
+      for (var i = 0; i < 4; i++)
+        CurvedAnimation(
+          parent: _c,
+          curve: Interval(
+            (_btnFirstMs + i * _btnStepMs) / _totalMs,
+            (_btnFirstMs + i * _btnStepMs + _btnDurMs) / _totalMs,
+            curve: Curves.easeOutBack,
+          ),
+        ),
+    ];
+    _foot = CurvedAnimation(
+      parent: _c,
+      curve: Interval(_footStartMs / _totalMs, 1.0, curve: Curves.easeOut),
+    );
+    if (MenuScreen._introPlayed) {
+      _c.value = 1;
+    } else {
+      MenuScreen._introPlayed = true;
+      _c.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _rise(int i, double travel, Widget child) {
+    final anim = _btn[i];
+    return AnimatedBuilder(
+      animation: anim,
+      child: child,
+      builder: (context, child) {
+        final t = anim.value;
+        return IgnorePointer(
+          ignoring: t < 0.9,
+          child: Opacity(
+            opacity: t.clamp(0.0, 1.0).toDouble(),
+            child: Transform.translate(
+              offset: Offset(0, (1 - t) * travel),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final travel = MediaQuery.of(context).size.height;
     return NmScaffold(
       child: NmScroll(
         children: [
-          const Center(child: UnoLogo(width: 270)),
+          Center(
+            child: AnimatedBuilder(
+              animation: _c,
+              child: const UnoLogo(width: 270),
+              builder: (context, child) => Opacity(
+                opacity: _logoOpacity.value.clamp(0.0, 1.0).toDouble(),
+                child: Transform.scale(scale: _logoScale.value, child: child),
+              ),
+            ),
+          ),
           const SizedBox(height: 34),
-          NmBoard(
-            label: 'Play Game',
-            primary: true,
-            onTap: onPlay,
-            cards: const [
-              NmMiniCard(
-                color: kNmBlack,
-                wild: true,
-                corner: '+4',
-                width: 40,
-              ),
-            ],
+          _rise(
+            0,
+            travel,
+            NmBoard(
+              label: 'Play Game',
+              primary: true,
+              onTap: widget.onPlay,
+              cards: const [
+                NmMiniCard(
+                  color: kNmBlack,
+                  wild: true,
+                  corner: '+4',
+                  width: 40,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          NmBoard(
-            label: 'Options',
-            shadow: kNmBlue,
-            onTap: onOptions,
-            cards: const [
-              NmMiniCard(
-                color: kNmBlue,
-                icon: Icons.swap_horiz,
-                width: 40,
-              ),
-            ],
+          _rise(
+            1,
+            travel,
+            NmBoard(
+              label: 'Options',
+              shadow: kNmBlue,
+              onTap: widget.onOptions,
+              cards: const [
+                NmMiniCard(
+                  color: kNmBlue,
+                  icon: Icons.swap_horiz,
+                  width: 40,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          NmBoard(
-            label: 'Credits',
-            shadow: kNmGreen,
-            onTap: onCredits,
-            cards: const [
-              NmMiniCard(
-                color: kNmGreen,
-                mark: '7',
-                corner: '7',
-                width: 40,
-              ),
-            ],
+          _rise(
+            2,
+            travel,
+            NmBoard(
+              label: 'Credits',
+              shadow: kNmGreen,
+              onTap: widget.onCredits,
+              cards: const [
+                NmMiniCard(
+                  color: kNmGreen,
+                  mark: '7',
+                  corner: '7',
+                  width: 40,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
-          NmBoard(
-            label: 'Exit',
-            shadow: kNmRed,
-            onTap: onExit,
-            cards: const [
-              NmMiniCard(
-                color: kNmRed,
-                icon: Icons.block,
-                width: 40,
-              ),
-            ],
+          _rise(
+            3,
+            travel,
+            NmBoard(
+              label: 'Exit',
+              shadow: kNmRed,
+              onTap: widget.onExit,
+              cards: const [
+                NmMiniCard(
+                  color: kNmRed,
+                  icon: Icons.block,
+                  width: 40,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 22),
-          const Text(
-            'Fan project tidak resmi. UNO adalah merek dagang Mattel.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 10, color: Color(0xFF8A8A92)),
+          FadeTransition(
+            opacity: _foot,
+            child: const Text(
+              'Fan project tidak resmi. UNO adalah merek dagang Mattel.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 10, color: Color(0xFF8A8A92)),
+            ),
           ),
         ],
       ),
@@ -92,6 +228,8 @@ class PlayModeScreen extends StatelessWidget {
   final VoidCallback onSingle;
   final VoidCallback onMulti;
   final VoidCallback onBack;
+
+  static const double _alignSpacer = 200;
 
   const PlayModeScreen({
     super.key,
@@ -106,7 +244,7 @@ class PlayModeScreen extends StatelessWidget {
       onBack: onBack,
       child: NmScroll(
         children: [
-          const Center(child: UnoLogo(width: 210)),
+          const Center(child: UnoLogo(width: 270)),
           const SizedBox(height: 34),
           NmBoard(
             label: 'Single Player',
@@ -139,6 +277,7 @@ class PlayModeScreen extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: _alignSpacer),
         ],
       ),
     );

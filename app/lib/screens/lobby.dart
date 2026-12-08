@@ -64,14 +64,14 @@ class LobbyScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
+                        Text(
                           'ALAMAT SERVER UNTUK TEMAN',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 11,
                             letterSpacing: 2,
                             fontWeight: FontWeight.w800,
-                            color: kNmYellow,
+                            color: nmAccent(context).color,
                           ),
                         ),
                         const SizedBox(height: 6),

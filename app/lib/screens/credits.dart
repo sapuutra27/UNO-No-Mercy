@@ -7,18 +7,18 @@ class CreditsScreen extends StatelessWidget {
 
   const CreditsScreen({super.key, required this.onBack});
 
-  Widget _row(String role, String name) {
+  Widget _row(BuildContext context, String role, String name) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         children: [
           Text(
             role.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               letterSpacing: 3,
               fontWeight: FontWeight.w800,
-              color: kNmYellow,
+              color: nmAccent(context).color,
             ),
           ),
           const SizedBox(height: 4),
@@ -47,10 +47,10 @@ class CreditsScreen extends StatelessWidget {
             shadow: kNmYellow,
             child: Column(
               children: [
-                _row('Original game',
+                _row(context, 'Original game',
                     'Mattel\nUNO dan UNO Show \'em No Mercy'),
-                _row('App Developer', 'TwentySeven'),
-                _row('Dibuat dengan', 'Flutter, Node.js, ws'),
+                _row(context, 'App Developer', 'TwentySeven'),
+                _row(context, 'Dibuat dengan', 'Flutter, Node.js, ws'),
               ],
             ),
           ),
