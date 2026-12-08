@@ -12,6 +12,30 @@ const Color kNmGreen = Color(0xFF2A9D3F);
 const Color kNmBlue = Color(0xFF1A6FC0);
 const double _skew = 0.1228;
 
+class NmAccent extends ThemeExtension<NmAccent> {
+  final Color color;
+
+  const NmAccent(this.color);
+
+  Color get on =>
+      color.computeLuminance() > 0.45 ? const Color(0xFF111111) : Colors.white;
+
+  @override
+  NmAccent copyWith({Color? color}) => NmAccent(color ?? this.color);
+
+  @override
+  NmAccent lerp(ThemeExtension<NmAccent>? other, double t) {
+    if (other is! NmAccent) return this;
+    return NmAccent(Color.lerp(color, other.color, t) ?? color);
+  }
+}
+
+NmAccent nmAccent(BuildContext context) =>
+    Theme.of(context).extension<NmAccent>() ?? const NmAccent(kNmYellow);
+
+Color _slot(BuildContext context, Color c) =>
+    c == kNmYellow ? nmAccent(context).color : c;
+
 class _DotsPainter extends CustomPainter {
   const _DotsPainter();
 
@@ -34,37 +58,37 @@ OutlineInputBorder _border(Color c) => OutlineInputBorder(
       borderSide: BorderSide(color: c, width: 2),
     );
 
-ThemeData _nmTheme(ThemeData base) {
+ThemeData _nmTheme(ThemeData base, NmAccent a) {
   return base.copyWith(
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: kNmBlack,
       border: _border(Colors.white),
       enabledBorder: _border(Colors.white),
-      focusedBorder: _border(kNmYellow),
+      focusedBorder: _border(a.color),
       disabledBorder: _border(Colors.white24),
       labelStyle: const TextStyle(color: Colors.white70),
-      floatingLabelStyle: const TextStyle(color: kNmYellow),
+      floatingLabelStyle: TextStyle(color: a.color),
       helperStyle: const TextStyle(color: Colors.white54),
     ),
     sliderTheme: base.sliderTheme.copyWith(
-      activeTrackColor: kNmYellow,
+      activeTrackColor: a.color,
       inactiveTrackColor: const Color(0x33FFFFFF),
-      thumbColor: kNmYellow,
-      overlayColor: const Color(0x29F6C915),
-      valueIndicatorColor: kNmYellow,
-      valueIndicatorTextStyle: const TextStyle(
-        color: Colors.black,
+      thumbColor: a.color,
+      overlayColor: a.color.withAlpha(0x29),
+      valueIndicatorColor: a.color,
+      valueIndicatorTextStyle: TextStyle(
+        color: a.on,
         fontWeight: FontWeight.w800,
       ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? kNmYellow : Colors.white70,
+        (s) => s.contains(WidgetState.selected) ? a.color : Colors.white70,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? const Color(0x73F6C915)
+            ? a.color.withAlpha(0x73)
             : const Color(0x33FFFFFF),
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -78,14 +102,14 @@ ThemeData _nmTheme(ThemeData base) {
           BorderSide(color: Colors.white, width: 1.5),
         ),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? kNmYellow : kNmBlack,
+          (s) => s.contains(WidgetState.selected) ? a.color : kNmBlack,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Colors.black : Colors.white,
+          (s) => s.contains(WidgetState.selected) ? a.on : Colors.white,
         ),
       ),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(color: kNmYellow),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: a.color),
   );
 }
 
@@ -216,7 +240,12 @@ class NmLabel extends StatelessWidget {
             color: kNmBlack,
             border: Border.all(color: Colors.white, width: 2),
             borderRadius: BorderRadius.circular(5),
-            boxShadow: [BoxShadow(color: shadow, offset: const Offset(4, 4))],
+            boxShadow: [
+              BoxShadow(
+                color: _slot(context, shadow),
+                offset: const Offset(4, 4),
+              ),
+            ],
           ),
           child: CustomPaint(
             painter: const _DotsPainter(),
@@ -262,7 +291,7 @@ class NmScaffold extends StatelessWidget {
     final back = onBack;
     final t = title;
     return Theme(
-      data: _nmTheme(Theme.of(context)),
+      data: _nmTheme(Theme.of(context), nmAccent(context)),
       child: Scaffold(
         backgroundColor: kNmInk,
         body: Stack(
@@ -341,7 +370,12 @@ class NmPanel extends StatelessWidget {
           color: const Color(0xE00B0B0C),
           border: Border.all(color: Colors.white, width: 2),
           borderRadius: BorderRadius.circular(5),
-          boxShadow: [BoxShadow(color: shadow, offset: const Offset(5, 5))],
+          boxShadow: [
+            BoxShadow(
+              color: _slot(context, shadow),
+              offset: const Offset(5, 5),
+            ),
+          ],
         ),
         child: child,
       ),
@@ -360,11 +394,11 @@ class NmSection extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           letterSpacing: 2.4,
           fontWeight: FontWeight.w900,
-          color: kNmYellow,
+          color: nmAccent(context).color,
         ),
       ),
     );
@@ -539,10 +573,12 @@ class _NmBoardState extends State<NmBoard> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final a = nmAccent(context);
     final enabled = w.onTap != null;
     final h = w.big ? 72.0 : (w.primary ? 62.0 : 54.0);
-    final fg = w.primary ? const Color(0xFF111111) : Colors.white;
-    final subColor = w.primary ? const Color(0xFF3B3200) : const Color(0xFFC9C9CF);
+    final fg = w.primary ? a.on : Colors.white;
+    final subColor =
+        w.primary ? a.on.withAlpha(0xB3) : const Color(0xFFC9C9CF);
     final padR = w.cards.isEmpty ? 18.0 : (w.big ? 62.0 : 74.0);
     final off = _down ? 2.0 : 5.0;
     final sub = w.subtitle;
@@ -551,7 +587,7 @@ class _NmBoardState extends State<NmBoard> {
             BoxShadow(color: Colors.black, offset: Offset(off, off)),
             BoxShadow(color: Colors.white, offset: Offset(off + 2, off + 2)),
           ]
-        : [BoxShadow(color: w.shadow, offset: Offset(off, off))];
+        : [BoxShadow(color: _slot(context, w.shadow), offset: Offset(off, off))];
     final text = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment:
@@ -619,7 +655,7 @@ class _NmBoardState extends State<NmBoard> {
               child: Container(
                 height: h,
                 decoration: BoxDecoration(
-                  color: w.primary ? kNmYellow : kNmBlack,
+                  color: w.primary ? a.color : kNmBlack,
                   border: Border.all(color: Colors.white, width: 2),
                   borderRadius: BorderRadius.circular(5),
                   boxShadow: shadows,
@@ -655,6 +691,7 @@ class NmChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final a = nmAccent(context);
     return GestureDetector(
       onTap: () {
         Sfx.instance.play('click');
@@ -668,7 +705,7 @@ class NmChip extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             decoration: BoxDecoration(
-              color: selected ? kNmYellow : kNmBlack,
+              color: selected ? a.color : kNmBlack,
               border: Border.all(color: Colors.white, width: 2),
               borderRadius: BorderRadius.circular(5),
               boxShadow: [
@@ -684,7 +721,7 @@ class NmChip extends StatelessWidget {
               child: Text(
                 label.toUpperCase(),
                 style: TextStyle(
-                  color: selected ? const Color(0xFF111111) : Colors.white,
+                  color: selected ? a.on : Colors.white,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.8,
                 ),
