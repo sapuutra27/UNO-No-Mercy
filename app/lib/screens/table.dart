@@ -995,7 +995,7 @@ class _TableScreenState extends State<TableScreen> {
     } else if (myTurn) {
       text = tr('Your turn!', 'Giliranmu!');
     } else {
-      text = tr('${c.nameOf(g.turn)}'s turn', 'Giliran ${c.nameOf(g.turn)}');
+      text = tr("${c.nameOf(g.turn)}'s turn", 'Giliran ${c.nameOf(g.turn)}');
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
