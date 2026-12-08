@@ -16,7 +16,9 @@ import 'screens/lobby.dart';
 import 'screens/menu.dart';
 import 'screens/options.dart';
 import 'screens/single_setup.dart';
+import 'screens/splash.dart';
 import 'screens/table.dart';
+import 'widgets/nm_ui.dart';
 
 Future<void> main() async {
   await runZonedGuarded<Future<void>>(() async {
@@ -106,6 +108,9 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
               brightness: Brightness.dark,
             ),
             scaffoldBackgroundColor: const Color(0xFF101114),
+            extensions: <ThemeExtension<dynamic>>[
+              NmAccent(settings.accentColor),
+            ],
           ),
           home: RootScreen(client: client, settings: settings),
         );
@@ -131,6 +136,7 @@ class _RootScreenState extends State<RootScreen> {
   LocalGame? _local;
   HostServer? _host;
   bool _hostSawRoom = false;
+  bool _splash = true;
   String? _prevServer;
   List<String>? _hostAddrs;
 
@@ -334,6 +340,11 @@ class _RootScreenState extends State<RootScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_splash) {
+      return SplashScreen(onDone: () {
+        if (mounted) setState(() => _splash = false);
+      });
+    }
     final local = _local;
     return ListenableBuilder(
       listenable: Listenable.merge([

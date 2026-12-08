@@ -20,7 +20,7 @@ class AppSettings extends ChangeNotifier {
   double cardScale = 1.0;
   bool autoSort = true;
   bool glow = true;
-  int accent = 0;
+  int accent = 1;
   int botSpeed = 1;
   bool sfxOn = true;
   bool musicOn = true;
@@ -36,7 +36,7 @@ class AppSettings extends ChangeNotifier {
     cardScale = (p.getDouble('ui_card_scale') ?? 1.0).clamp(minScale, maxScale);
     autoSort = p.getBool('ui_auto_sort') ?? true;
     glow = p.getBool('ui_glow') ?? true;
-    accent = (p.getInt('ui_accent') ?? 0).clamp(0, accents.length - 1);
+    accent = (p.getInt('ui_accent_v2') ?? 1).clamp(0, accents.length - 1);
     botSpeed = (p.getInt('bot_speed') ?? 1).clamp(0, speedMs.length - 1);
     sfxOn = p.getBool('snd_sfx_on') ?? true;
     musicOn = p.getBool('snd_music_on') ?? true;
@@ -52,7 +52,7 @@ class AppSettings extends ChangeNotifier {
     await p.setDouble('ui_card_scale', cardScale);
     await p.setBool('ui_auto_sort', autoSort);
     await p.setBool('ui_glow', glow);
-    await p.setInt('ui_accent', accent);
+    await p.setInt('ui_accent_v2', accent);
     await p.setInt('bot_speed', botSpeed);
     await p.setBool('snd_sfx_on', sfxOn);
     await p.setBool('snd_music_on', musicOn);
@@ -115,7 +115,7 @@ class AppSettings extends ChangeNotifier {
     cardScale = 1.0;
     autoSort = true;
     glow = true;
-    accent = 0;
+    accent = 1;
     botSpeed = 1;
     sfxOn = true;
     musicOn = true;
