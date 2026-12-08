@@ -26,20 +26,42 @@
 | Feature | Details |
 |---|---|
 | **Online multiplayer** | Play with friends anywhere through a real-time WebSocket server |
-| **Host from your phone** | One player can host the room directly from the app, no separate server needed |
-| **Single player** | Play offline against bots with adjustable bot speed |
+| **Host from your phone** | One player hosts the room directly from the app, no separate server needed. The lobby shows the WiFi/hotspot address for friends to copy. The app tries ports 8080 to 8089 |
+| **Single player** | Play offline against 1 to 5 bots with adjustable bot speed |
 | **Private rooms** | Create a room, get a 5-character code, friends join with the code |
 | **2 to 6 players** | The host decides when the match starts |
-| **Reconnect support** | Lost connection? Rejoin your seat with a secure token |
+| **Reconnect support** | Lost connection? The app rejoins your seat automatically with a secure token |
 | **Server-authoritative** | The server shuffles, deals and validates every move, so cheating is not possible |
 | **Hidden hands** | Each player only ever receives their own cards |
+| **Match scoring** | Play multiple rounds, earn points from your opponents' leftover cards and race to 1000 |
+| **UNO call and catch** | Call UNO when you are down to one card, or catch a player who forgot and make them draw 2 |
 | **Mercy rule** | Reach 25 cards and you are out |
-| **Sound** | Background music in the menu and in game, plus sound effects, each with its own volume and toggle |
+| **Turn timer** | 20 seconds per turn, with a progress bar and a warning sound when time is running low |
 | **Difficulty levels** | Single player bots come in Easy, Normal, Hard, Very Hard and No Mercy. All levels play fair and never see your hand |
+| **Bot avatars** | Bots get random profile photos from 50 bundled images (25 boys, 25 girls) with random names. Works fully offline, with initials as fallback |
+| **Eliminated spectator mode** | When you are out in single player you can keep watching and change the bot speed on the fly |
+| **Animations** | Cards fly from the deck when dealing, from your hand or the bots' seats when played, and a spinning icon shows the play direction |
+| **Sound** | Menu and in-game background music, plus sound effects for dealing, playing, drawing, action and wild cards, UNO, low timer, and round or match results. Music ducks automatically under sound effects, each channel has its own volume and toggle |
+| **Two languages** | Full English and Indonesian interface, switch any time in Options |
 | **Help** | In-app rulebook screen that follows the official UNO Show 'em No Mercy booklet |
-| **Bot avatars** | Single player bots get random profile photos from randomuser.me, with initials as fallback when offline |
-| **Customization** | Card size, accent color, card glow and automatic hand sorting |
+| **Customization** | Card size, accent color, card glow, automatic hand sorting, and restore defaults |
+| **Log file** | Writes errors and app events to a log file to make bug reports easier |
 | **Tested rules engine** | Simulated with 600 bot games, zero stuck games, card count always stays at 168 |
+
+---
+
+## In Progress
+
+These features are being built and are not in the current version yet.
+
+| Feature | Details |
+|---|---|
+| **Statistics** | Wins, losses, highest score and win rate, saved on your phone and shown on their own screen |
+| **Quick emotes** | In online rooms, tap a reaction like 😂 or 🔥 and it pops up above your seat for everyone to see |
+| **Haptic feedback** | Phone vibration when you take a penalty, when it becomes your turn, and on UNO |
+| **Table themes** | Pick the table background from several options in Options |
+| **In-game chat** | Send text messages to other players during an online match |
+| **Real card artwork** | Card faces drawn closer to the physical deck, replacing the current icon-based cards |
 
 ---
 
@@ -64,9 +86,23 @@
 
 - **Stacking:** draw cards can be answered with another draw card of the same or higher value (+2, +4, +6, +10).
 - **Draw until you can play:** when you have no playable card, you keep drawing until you get one, then you may play it or pass.
+- **UNO:** when you play your second to last card you must call UNO. If another player catches you before you do, you draw 2 cards.
 - **Mercy:** a player holding 25 or more cards is eliminated and their cards return to the deck.
 - **Turn timer:** every turn has 20 seconds. When the bar runs out the game draws for that player automatically, bots included. If the drawn card is playable but not played, the turn is skipped.
-- **Win:** be the first to empty your hand, or be the last player standing.
+- **Round win:** be the first to empty your hand, or be the last player standing.
+
+### Scoring
+
+The winner of a round collects points from the cards left in every opponent's hand.
+
+| Card | Points |
+|---|---|
+| Number card | Its face value (0 to 9) |
+| Colored action card | 20 |
+| Wild card | 50 |
+| Each opponent eliminated by Mercy | 250 |
+
+Scores carry over between rounds. The first player to reach **1000 points** wins the match. In online rooms the host starts the next round, in single player the next round starts from the result screen.
 
 ---
 
@@ -116,7 +152,9 @@ The server is a single Node.js process, so it runs on any free host that support
 | Fly.io | `npm start` |
 | Railway | `npm start` |
 
-> Free tiers may sleep when idle, so the first connection can take a few seconds.
+> Free tiers may sleep when idle, so the first connection can take 30 to 60 seconds.
+
+You do not need a server at all if one player hosts from their phone. Everyone must be on the same WiFi or hotspot.
 
 ---
 
@@ -130,13 +168,15 @@ Clients and server talk in JSON over WebSocket. The full message list is in [`PR
 { "t": "start" }
 { "t": "play", "card": 12, "color": "R" }
 { "t": "draw" }
+{ "t": "uno" }
+{ "t": "catch" }
 ```
 
 ---
 
 ## Android App
 
-The Flutter client lives in `app/`. The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds a release APK on every push that touches `app/`, and attaches it to the release when you push a `v*` tag.
+The Flutter client lives in `app/`. The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds a release APK on every push to `main` that touches `app/`, on manual run, and attaches it to the release when you push a `v*` tag.
 
 To build locally:
 
@@ -167,17 +207,27 @@ UNO-No-Mercy
 ├── .github/workflows
 │   └── build-apk.yml      APK build workflow
 ├── app                    Flutter Android client
-│   ├── assets/audio       music and sound effects
-│   ├── assets/images      logo, menu background, app icon
+│   ├── assets
+│   │   ├── audio          music and sound effects
+│   │   ├── bots           bot profile photos (boys and girls)
+│   │   ├── fonts          Nove font
+│   │   └── images         logo, menu background, app icon
 │   └── lib
-│       ├── audio.dart         music and sound effects
+│       ├── main.dart          app entry, navigation, host handling
+│       ├── audio.dart         music, sound effects and ducking
 │       ├── log.dart           log file writer
+│       ├── lang.dart          English and Indonesian switch
+│       ├── settings.dart      saved options
+│       ├── models.dart        cards, seats and game view
+│       ├── session.dart       shared interface for online and local games
 │       ├── engine.dart        local rules engine
+│       ├── bot.dart           bot brain and difficulty profiles
+│       ├── bot_names.dart     random bot names and avatars
 │       ├── host_server.dart   in-app host server
 │       ├── local_game.dart    single player session
 │       ├── net.dart           WebSocket client
-│       ├── screens            menu, lobby, table, options
-│       └── widgets            card widgets and the menu UI kit (nm_ui.dart)
+│       ├── screens            splash, menu, options, help, credits, lobby, table
+│       └── widgets            cards, seat layout, card animations, menu UI kit (nm_ui.dart)
 ├── src
 │   ├── game.js            rules engine
 │   ├── server.js          rooms and WebSocket server
@@ -195,13 +245,21 @@ UNO-No-Mercy
 - [x] Room system with codes and reconnect
 - [x] Simulation tests
 - [x] Flutter Android app (menu, lobby, room, game table)
-- [x] Single player against bots
+- [x] Single player against bots with 5 difficulty levels
 - [x] Host a room from the phone
 - [x] Sound effects and background music
+- [x] Match scoring, UNO call and catch, turn timer
+- [x] English and Indonesian interface
+- [x] Card, deal and direction animations
+- [x] Bundled bot avatars that work offline
 - [x] GitHub Actions workflow to build the APK automatically
 - [x] Log file for errors and bugs
-- [ ] Card art and more animations
+- [ ] Statistics (wins, losses, highest score, win rate)
+- [ ] Quick emotes in online rooms
+- [ ] Haptic feedback
+- [ ] Table themes
 - [ ] In-game chat
+- [ ] Real card artwork
 
 ---
 
