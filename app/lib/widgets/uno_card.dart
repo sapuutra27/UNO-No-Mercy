@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../lang.dart';
 
 Color colorOf(String c) {
   switch (c) {
@@ -20,13 +21,13 @@ Color colorOf(String c) {
 String colorName(String c) {
   switch (c) {
     case 'R':
-      return 'Merah';
+      return tr('Red', 'Merah');
     case 'Y':
-      return 'Kuning';
+      return tr('Yellow', 'Kuning');
     case 'G':
-      return 'Hijau';
+      return tr('Green', 'Hijau');
     case 'B':
-      return 'Biru';
+      return tr('Blue', 'Biru');
     default:
       return '-';
   }
