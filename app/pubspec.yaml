@@ -22,6 +22,20 @@ flutter:
   assets:
     - assets/audio/
     - assets/images/
+  fonts:
+    - family: Nove
+      fonts:
+        - asset: assets/fonts/Nove.ttf
+        - asset: assets/fonts/Nove.ttf
+          weight: 500
+        - asset: assets/fonts/Nove.ttf
+          weight: 600
+        - asset: assets/fonts/Nove.ttf
+          weight: 700
+        - asset: assets/fonts/Nove.ttf
+          weight: 800
+        - asset: assets/fonts/Nove.ttf
+          weight: 900
 
 flutter_launcher_icons:
   android: true
