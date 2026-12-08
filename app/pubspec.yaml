@@ -22,6 +22,8 @@ flutter:
   assets:
     - assets/audio/
     - assets/images/
+    - assets/bots/boys/
+    - assets/bots/girls/
   fonts:
     - family: Nove
       fonts:
