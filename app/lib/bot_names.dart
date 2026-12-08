@@ -1,6 +1,10 @@
 import 'dart:math';
 
-const List<String> _boyNames = [
+import 'lang.dart';
+
+const int _portraitCount = 25;
+
+const List<String> _boyNamesEn = [
   'Edward',
   'Arthur',
   'Henry',
@@ -21,9 +25,14 @@ const List<String> _boyNames = [
   'Harrison',
   'Maxwell',
   'Leopold',
+  'Julian',
+  'Atticus',
+  'Percival',
+  'Lucian',
+  'Caspian',
 ];
 
-const List<String> _girlNames = [
+const List<String> _girlNamesEn = [
   'Audrey',
   'Alice',
   'Ruby',
@@ -44,38 +53,98 @@ const List<String> _girlNames = [
   'Evelyn',
   'Caroline',
   'Genevieve',
+  'Isolde',
+  'Marguerite',
+  'Clementine',
+  'Philippa',
+  'Rosemary',
 ];
 
-List<String> pickBotNames(Random rng, int count) {
-  final pool = [..._boyNames, ..._girlNames]..shuffle(rng);
+const List<String> _boyNamesId = [
+  'Arkana',
+  'Bagaskara',
+  'Narendra',
+  'Raditya',
+  'Aditya',
+  'Dirgantara',
+  'Wiratama',
+  'Danendra',
+  'Baskara',
+  'Janardana',
+  'Kusuma',
+  'Mahendra',
+  'Naradipa',
+  'Pradipta',
+  'Rajendra',
+  'Satya',
+  'Tirta',
+  'Wicaksana',
+  'Yudhistira',
+  'Abimanyu',
+  'Cakra',
+  'Dharma',
+  'Erlangga',
+  'Gahana',
+  'Bimantara',
+];
+
+const List<String> _girlNamesId = [
+  'Anindya',
+  'Kirana',
+  'Sekar',
+  'Cempaka',
+  'Laksmi',
+  'Maheswari',
+  'Nayanika',
+  'Ayudia',
+  'Dyah',
+  'Gendis',
+  'Hanindya',
+  'Inara',
+  'Jelita',
+  'Kinanti',
+  'Larasati',
+  'Melati',
+  'Nirmala',
+  'Puspita',
+  'Rengganis',
+  'Sarasvati',
+  'Tiara',
+  'Utari',
+  'Wulandari',
+  'Zahira',
+  'Ayunda',
+];
+
+class BotIdentity {
+  final bool girl;
+  final int index;
+
+  const BotIdentity(this.girl, this.index);
+
+  String get name {
+    final i = index.clamp(0, _portraitCount - 1);
+    if (appIndonesian) {
+      return girl ? _girlNamesId[i] : _boyNamesId[i];
+    }
+    return girl ? _girlNamesEn[i] : _boyNamesEn[i];
+  }
+
+  String get avatar {
+    final folder = girl ? 'girls' : 'boys';
+    final prefix = girl ? 'girl' : 'boy';
+    final n = (index + 1).toString().padLeft(2, '0');
+    return 'assets/bots/$folder/${prefix}_$n.png';
+  }
+}
+
+List<BotIdentity> pickBots(Random rng, int count) {
+  final pool = <BotIdentity>[
+    for (var i = 0; i < _portraitCount; i++) BotIdentity(false, i),
+    for (var i = 0; i < _portraitCount; i++) BotIdentity(true, i),
+  ]..shuffle(rng);
   return pool.take(count.clamp(0, pool.length)).toList();
 }
 
-const int _portraitCount = 25;
-
-String _portraitAsset(bool girl, int index) {
-  final folder = girl ? 'girls' : 'boys';
-  final prefix = girl ? 'girl' : 'boy';
-  final n = (index + 1).toString().padLeft(2, '0');
-  return 'assets/bots/$folder/${prefix}_$n.png';
-}
-
-Map<String, String> pickBotAvatars(Random rng, List<String> names) {
-  final usedMen = <int>{};
-  final usedWomen = <int>{};
-  final out = <String, String>{};
-  for (final name in names) {
-    final girl = _girlNames.contains(name);
-    final used = girl ? usedWomen : usedMen;
-    if (used.length >= _portraitCount) continue;
-    var n = rng.nextInt(_portraitCount);
-    while (used.contains(n)) {
-      n = (n + 1) % _portraitCount;
-    }
-    used.add(n);
-    out[name] = _portraitAsset(girl, n);
-  }
-  return out;
-}
-
-bool isGirlName(String name) => _girlNames.contains(name);
+bool isGirlName(String name) =>
+    _girlNamesEn.contains(name) || _girlNamesId.contains(name);

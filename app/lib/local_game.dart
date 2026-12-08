@@ -25,7 +25,7 @@ class LocalGame extends GameSession {
   final Random _rng = Random();
   late final BotBrain _brain = BotBrain(_rng, level);
   final Map<String, String> _names = {};
-  final Map<String, String> _avatars = {};
+  final Map<String, BotIdentity> _bots = {};
   final List<String> _ids = [];
   final StreamController<String> _toasts = StreamController<String>.broadcast();
 
@@ -44,14 +44,11 @@ class LocalGame extends GameSession {
   }) : botCount = bots.clamp(1, maxBots) {
     _ids.add(humanId);
     _names[humanId] = playerName;
-    final names = pickBotNames(_rng, botCount);
-    final faces = pickBotAvatars(_rng, names);
-    for (var i = 0; i < botCount; i++) {
+    final picked = pickBots(_rng, botCount);
+    for (var i = 0; i < picked.length; i++) {
       final id = 'bot${i + 1}';
       _ids.add(id);
-      _names[id] = names[i];
-      final face = faces[names[i]];
-      if (face != null) _avatars[id] = face;
+      _bots[id] = picked[i];
     }
   }
 
@@ -68,10 +65,11 @@ class LocalGame extends GameSession {
   bool get isLocal => true;
 
   @override
-  String nameOf(String id) => _names[id] ?? tr('Player', 'Pemain');
+  String nameOf(String id) =>
+      _bots[id]?.name ?? _names[id] ?? tr('Player', 'Pemain');
 
   @override
-  String? avatarOf(String id) => _avatars[id];
+  String? avatarOf(String id) => _bots[id]?.avatar;
 
   void start() {
     _timer?.cancel();
