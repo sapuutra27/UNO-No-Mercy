@@ -42,6 +42,7 @@ class FlyCard extends StatefulWidget {
   final Widget? back;
   final Duration duration;
   final Duration delay;
+  final bool instant;
 
   const FlyCard({
     super.key,
@@ -52,6 +53,7 @@ class FlyCard extends StatefulWidget {
     required this.child,
     this.back,
     this.delay = Duration.zero,
+    this.instant = false,
     this.duration = const Duration(milliseconds: 460),
   });
 
@@ -65,7 +67,9 @@ class _FlyCardState extends State<FlyCard> {
   @override
   void initState() {
     super.initState();
-    if (widget.delay == Duration.zero) {
+    if (widget.instant) {
+      _arrived = true;
+    } else if (widget.delay == Duration.zero) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _arrived = true);
       });
@@ -155,6 +159,71 @@ class PlayFlight extends StatelessWidget {
                 back: UnoCardView(faceDown: true, width: w),
               )
             : face;
+        return Positioned(
+          left: c.dx - w / 2,
+          top: c.dy - h / 2,
+          width: w,
+          height: h,
+          child: IgnorePointer(
+            child: Transform.rotate(angle: a, child: body),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class RevealFlight extends StatelessWidget {
+  final UnoCard card;
+  final Offset from;
+  final Offset to;
+  final double fromWidth;
+  final double toWidth;
+  final double fromAngle;
+  final double toAngle;
+  final bool fromBack;
+  final bool toBack;
+  final VoidCallback onDone;
+  final Duration duration;
+
+  const RevealFlight({
+    super.key,
+    required this.card,
+    required this.from,
+    required this.to,
+    required this.fromWidth,
+    required this.toWidth,
+    required this.fromAngle,
+    required this.toAngle,
+    required this.fromBack,
+    required this.toBack,
+    required this.onDone,
+    this.duration = const Duration(milliseconds: 430),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeInOutCubic,
+      onEnd: onDone,
+      builder: (context, t, _) {
+        final c = Offset.lerp(from, to, t)!;
+        final w = lerpDouble(fromWidth, toWidth, t)!;
+        final a = lerpDouble(fromAngle, toAngle, t)!;
+        final h = w * 1.5;
+        final up0 = fromBack ? 0.0 : 1.0;
+        final up1 = toBack ? 0.0 : 1.0;
+        final up = lerpDouble(up0, up1, t)!;
+        final face = UnoCardView(card: card, width: w, showIndex: up > 0.5);
+        final Widget body = up0 == up1
+            ? (up0 == 1.0 ? face : UnoCardView(faceDown: true, width: w))
+            : FlipFace(
+                progress: up,
+                front: face,
+                back: UnoCardView(faceDown: true, width: w),
+              );
         return Positioned(
           left: c.dx - w / 2,
           top: c.dy - h / 2,
