@@ -10,12 +10,14 @@ Klien kirim (JSON):
 - {"t":"pass"} (hanya setelah draw, ditolak selama kartu yang ditarik masih bisa dimainkan)
 - {"t":"uno"} (panggil UNO saat kamu baru memainkan kartu dan sisa 1)
 - {"t":"catch"} (tangkap pemain yang sisa 1 kartu dan belum memanggil UNO, korban menarik 2 kartu)
+- {"t":"emote","e":"😂"} (kirim emote cepat, hanya emoji dari daftar yang diizinkan, jeda minimal 1,2 detik per pemain)
 - {"t":"leave"}
 
 Server kirim:
 - joined {code,pid,token}
 - room {code,host,started,members[{pid,name,online}]}
 - state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,winner,round,gain,matchWinner,unoPid,turnMs,turnLeft,turnSeq},events[]}
+- emote {pid,e} (dikirim ke semua anggota room, termasuk pengirim)
 - error {msg}
 
 Event baru: uno {pid}, uno_catch {pid,by,n}, win {pid,gain}, timeout {pid}.

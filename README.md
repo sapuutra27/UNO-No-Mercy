@@ -44,7 +44,10 @@
 | **Sound** | Menu and in-game background music, plus sound effects for dealing, playing, drawing, action and wild cards, UNO, low timer, and round or match results. Music ducks automatically under sound effects, each channel has its own volume and toggle |
 | **Two languages** | Full English and Indonesian interface, switch any time in Options |
 | **Help** | In-app rulebook screen that follows the official UNO Show 'em No Mercy booklet |
-| **Customization** | Card size, accent color, card glow, automatic hand sorting, and restore defaults |
+| **Customization** | Card size, accent color, card glow, automatic hand sorting, haptic feedback, and restore defaults |
+| **Statistics** | Own screen in the main menu with win rate, wins, losses, highest score, rounds played and won, and win streaks. Filter by All, Solo or Online. Saved on your phone and can be reset |
+| **Quick emotes** | In online rooms, open the emote button and pick from 45 emojis (😂😭😎😈😝 as favorites). The emoji pops up above the sender's seat for everyone, with a cooldown to prevent spam |
+| **Haptic feedback** | Phone vibration on buttons, playing a card, your turn, penalties, low timer, UNO, round results and emotes. Can be turned off in Options |
 | **Log file** | Writes errors and app events to a log file to make bug reports easier |
 | **Tested rules engine** | Simulated with 600 bot games, zero stuck games, card count always stays at 168 |
 
@@ -56,9 +59,6 @@ These features are being built and are not in the current version yet.
 
 | Feature | Details |
 |---|---|
-| **Statistics** | Wins, losses, highest score and win rate, saved on your phone and shown on their own screen |
-| **Quick emotes** | In online rooms, tap a reaction like 😂 or 🔥 and it pops up above your seat for everyone to see |
-| **Haptic feedback** | Phone vibration when you take a penalty, when it becomes your turn, and on UNO |
 | **Table themes** | Pick the table background from several options in Options |
 | **In-game chat** | Send text messages to other players during an online match |
 | **Real card artwork** | Card faces drawn closer to the physical deck, replacing the current icon-based cards |
@@ -254,9 +254,9 @@ UNO-No-Mercy
 - [x] Bundled bot avatars that work offline
 - [x] GitHub Actions workflow to build the APK automatically
 - [x] Log file for errors and bugs
-- [ ] Statistics (wins, losses, highest score, win rate)
-- [ ] Quick emotes in online rooms
-- [ ] Haptic feedback
+- [x] Statistics (wins, losses, highest score, win rate)
+- [x] Quick emotes in online rooms
+- [x] Haptic feedback
 - [ ] Table themes
 - [ ] In-game chat
 - [ ] Real card artwork
