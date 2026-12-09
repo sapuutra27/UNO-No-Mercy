@@ -95,12 +95,62 @@ function attach(ws, room, member) {
   }
 }
 
+const EMOTES = new Set([
+  '😂',
+  '😭',
+  '😎',
+  '😈',
+  '😝',
+  '😀',
+  '😅',
+  '🤣',
+  '😍',
+  '🥰',
+  '😘',
+  '😜',
+  '🤪',
+  '🤔',
+  '😏',
+  '😴',
+  '😡',
+  '🤬',
+  '😱',
+  '😳',
+  '🥺',
+  '😢',
+  '🤯',
+  '😬',
+  '🙄',
+  '😤',
+  '🥳',
+  '🤩',
+  '🤡',
+  '💀',
+  '👻',
+  '👍',
+  '👎',
+  '👏',
+  '🙏',
+  '💪',
+  '🔥',
+  '❤️',
+  '💔',
+  '🎉',
+  '💯',
+  '🤝',
+  '🙈',
+  '🍀',
+  '👀'
+]);
+const EMOTE_COOLDOWN_MS = 1200;
+
 function addMember(room, name) {
   const member = {
     pid: crypto.randomBytes(4).toString('hex'),
     token: crypto.randomBytes(16).toString('hex'),
     name: cleanName(name),
-    ws: null
+    ws: null,
+    lastEmote: 0
   };
   room.members.set(member.pid, member);
   return member;
@@ -142,6 +192,18 @@ function handle(ws, msg) {
   if (!ctx) return send(ws, { t: 'error', msg: 'not_in_room' });
   const { room, member } = ctx;
   room.lastActive = Date.now();
+
+  if (msg.t === 'emote') {
+    const e = typeof msg.e === 'string' ? msg.e : '';
+    if (!EMOTES.has(e)) return;
+    const now = Date.now();
+    if (now - member.lastEmote < EMOTE_COOLDOWN_MS) return;
+    member.lastEmote = now;
+    for (const m of room.members.values()) {
+      if (m.ws) send(m.ws, { t: 'emote', pid: member.pid, e });
+    }
+    return;
+  }
 
   if (msg.t === 'start') {
     if (room.host !== member.pid) return send(ws, { t: 'error', msg: 'host_only' });
