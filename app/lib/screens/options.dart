@@ -97,12 +97,6 @@ class OptionsScreen extends StatelessWidget {
                               width: 3,
                             ),
                           ),
-                          child: settings.accent == i
-                              ? Icon(
-                                  Icons.check,
-                                  color: i == 1 ? Colors.black : Colors.white,
-                                )
-                              : null,
                         ),
                       ),
                   ],
@@ -180,6 +174,7 @@ class OptionsScreen extends StatelessWidget {
               children: [
                 NmSection(tr('Language', 'Bahasa')),
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment<bool>(value: false, label: Text('English')),
                     ButtonSegment<bool>(value: true, label: Text('Indonesia')),
@@ -192,6 +187,7 @@ class OptionsScreen extends StatelessWidget {
                 Text(tr('Bot speed', 'Kecepatan bot')),
                 const SizedBox(height: 10),
                 SegmentedButton<int>(
+                  showSelectedIcon: false,
                   segments: [
                     for (var i = 0; i < AppSettings.speedNames.length; i++)
                       ButtonSegment<int>(

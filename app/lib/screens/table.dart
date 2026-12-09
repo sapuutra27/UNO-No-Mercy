@@ -4,7 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
-import '../engine.dart' show targetScore;
+import '../engine.dart'
+    show targetScore, revealFlyMs, revealGapMs, revealLeadMs, revealShowMs;
 import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
@@ -59,6 +60,44 @@ class _Flight {
     required this.toAngle,
     required this.flip,
   });
+}
+
+class _Rv {
+  final int id;
+  final UnoCard card;
+  final int phase;
+  final Offset from;
+  final Offset to;
+  final double fromW;
+  final double toW;
+  final double fromA;
+  final double toA;
+  final bool fromBack;
+  final bool toBack;
+
+  const _Rv({
+    required this.id,
+    required this.card,
+    required this.phase,
+    required this.from,
+    required this.to,
+    required this.fromW,
+    required this.toW,
+    this.fromA = 0,
+    this.toA = 0,
+    this.fromBack = false,
+    this.toBack = false,
+  });
+
+  _Rv hold() => _Rv(
+        id: id,
+        card: card,
+        phase: 1,
+        from: to,
+        to: to,
+        fromW: toW,
+        toW: toW,
+      );
 }
 
 class _Notice {
@@ -199,7 +238,16 @@ class _TableScreenState extends State<TableScreen> {
   int _seq = 0;
   int _noticeSeq = 0;
   Timer? _lowTimer;
+  Timer? _lowEnd;
   int _lowSeq = -1;
+  final Map<String, int> _holdBot = {};
+  final Set<int> _holdHand = {};
+  final Set<String> _instant = {};
+  _Rv? _rv;
+  int _revRun = 0;
+  int _rvSeq = 0;
+  double _boxW = 0;
+  double _boxH = 0;
 
   @override
   void initState() {
@@ -216,15 +264,24 @@ class _TableScreenState extends State<TableScreen> {
   int _freshCount(GameView g) {
     var n = 0;
     for (final s in _others(g)) {
-      final cnt = s.out ? 0 : s.count;
+      final cnt = _shownCount(s);
       for (var k = 0; k < cnt; k++) {
-        if (!_seen.contains('o_${s.pid}_$k')) n++;
+        final key = 'o_${s.pid}_$k';
+        if (!_seen.contains(key) && !_instant.contains(key)) n++;
       }
     }
     for (final c in g.hand) {
-      if (!_seen.contains('h_${c.id}')) n++;
+      final key = 'h_${c.id}';
+      if (_holdHand.contains(c.id) || _instant.contains(key)) continue;
+      if (!_seen.contains(key)) n++;
     }
     return n;
+  }
+
+  int _shownCount(Seat s) {
+    if (s.out) return 0;
+    final c = s.count - (_holdBot[s.pid] ?? 0);
+    return c < 0 ? 0 : c;
   }
 
   void _dealSound(GameView g) {
@@ -236,11 +293,16 @@ class _TableScreenState extends State<TableScreen> {
     if (g == null || g.winner != null || g.turn != me || g.turnMs <= 0) {
       _lowTimer?.cancel();
       _lowTimer = null;
+      _lowEnd?.cancel();
+      _lowEnd = null;
       _lowSeq = -1;
+      Sfx.instance.stopLow();
       return;
     }
     if (_lowSeq == g.turnSeq) return;
     _lowTimer?.cancel();
+    _lowEnd?.cancel();
+    Sfx.instance.stopLow();
     _lowSeq = g.turnSeq;
     final wait = g.turnLeft - (g.turnMs * 0.3).round();
     final seq = g.turnSeq;
@@ -248,7 +310,10 @@ class _TableScreenState extends State<TableScreen> {
       if (!mounted) return;
       final cur = widget.client.state;
       if (cur == null || cur.winner != null || cur.turnSeq != seq) return;
-      Sfx.instance.play('timer_low');
+      Sfx.instance.startLow();
+    });
+    _lowEnd = Timer(Duration(milliseconds: g.turnLeft < 0 ? 0 : g.turnLeft), () {
+      Sfx.instance.stopLow();
     });
   }
 
@@ -274,20 +339,19 @@ class _TableScreenState extends State<TableScreen> {
       final cs = Sfx.cardSound(g.top.type, g.top.value);
       if (cs != null) a.playCardSound(cs);
     } else {
-      var drew = g.hand.length > p.hand.length;
-      if (!drew) {
-        for (final s in g.seats) {
-          if (s.pid == me) continue;
-          final i = p.seats.indexWhere((x) => x.pid == s.pid);
-          if (i >= 0 && s.count > p.seats[i].count) {
-            drew = true;
-            break;
-          }
-        }
+      var n = g.hand.length - p.hand.length;
+      if (n < 0) n = 0;
+      for (final s in g.seats) {
+        if (s.pid == me) continue;
+        final i = p.seats.indexWhere((x) => x.pid == s.pid);
+        if (i >= 0 && s.count > p.seats[i].count) n += s.count - p.seats[i].count;
       }
-      if (drew) a.play('card_draw');
+      if (n > 0) a.play('card_draw');
+      if (n > 1) a.dealTicks(n);
     }
-    if (g.unoPid != null && g.unoPid != p.unoPid) a.play('uno');
+    if (g.unoPid != null && g.unoPid != p.unoPid) {
+      a.playLater('uno', Sfx.unoLeadMs + Sfx.playLandMs);
+    }
   }
 
   void _pushNotice(String text) {
@@ -349,6 +413,9 @@ class _TableScreenState extends State<TableScreen> {
     widget.client.removeListener(_onState);
     _sub?.cancel();
     _lowTimer?.cancel();
+    _lowEnd?.cancel();
+    _revRun++;
+    Sfx.instance.stopLow();
     Sfx.instance.cancelPending();
     Sfx.instance.setInGame(false);
     super.dispose();
@@ -365,7 +432,16 @@ class _TableScreenState extends State<TableScreen> {
     return _Measure(c, ro.size.width);
   }
 
+  void _flushReveal() {
+    _revRun++;
+    _holdBot.clear();
+    _holdHand.clear();
+    _instant.clear();
+    _rv = null;
+  }
+
   void _resetFx() {
+    _flushReveal();
     _flights.clear();
     _trail.clear();
     _shown = null;
@@ -383,6 +459,12 @@ class _TableScreenState extends State<TableScreen> {
     if (g.round != p.round || (p.winner != null && g.winner == null)) {
       setState(_resetFx);
       return;
+    }
+    if (g.top.id != p.top.id &&
+        g.top.type == 'roulette' &&
+        g.reveal.isNotEmpty &&
+        g.revealTo != null) {
+      _beginReveal(g);
     }
     if (p.top.id == g.top.id) return;
 
@@ -462,6 +544,202 @@ class _TableScreenState extends State<TableScreen> {
         ));
       });
     });
+  }
+
+  void _beginReveal(GameView g) {
+    _flushReveal();
+    final victim = g.revealTo;
+    if (victim == null) return;
+    final me = widget.client.pid;
+    final cards = <UnoCard>[];
+    if (victim == me) {
+      for (final c in g.reveal) {
+        if (g.hand.any((h) => h.id == c.id)) cards.add(c);
+      }
+      if (cards.isEmpty) return;
+      for (final c in cards) {
+        _holdHand.add(c.id);
+      }
+    } else {
+      final i = g.seats.indexWhere((s) => s.pid == victim);
+      if (i < 0 || g.seats[i].out) return;
+      final n = min(g.reveal.length, g.seats[i].count);
+      if (n <= 0) return;
+      cards.addAll(g.reveal.take(n));
+      _holdBot[victim] = n;
+    }
+    final run = _revRun;
+    unawaited(_runReveal(run, victim, cards));
+  }
+
+  bool _live(int run) => mounted && _revRun == run;
+
+  Future<void> _wait(int ms) =>
+      Future<void>.delayed(Duration(milliseconds: ms));
+
+  _HandPos? _handTarget(GameView g, int id) {
+    if (_boxW <= 0 || _boxH <= 0) return null;
+    final base = 72 * widget.settings.cardScale;
+    final hand = g.hand.where((c) => !_holdHand.contains(c.id) || c.id == id).toList();
+    if (widget.settings.autoSort) hand.sort(_cmp);
+    final n = hand.length;
+    final i = hand.indexWhere((c) => c.id == id);
+    if (i < 0) return null;
+    final rows = n > 7 ? 2 : 1;
+    final per = max(1, (n / rows).ceil());
+    final wa = _boxW - 24;
+    final cw = min(base, wa / (1 + (per - 1) * 0.45));
+    final ch = cw * 1.5;
+    final ry = ch * 0.42;
+    final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
+    final row = i ~/ per;
+    final k = i % per;
+    final rc = min(per, n - row * per);
+    final rowW = (rc - 1) * hs + cw;
+    final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
+    final y = _boxH - 6 - ch / 2 - (rows - 1 - row) * ry;
+    return _HandPos(Offset(x, y), cw);
+  }
+
+  Future<void> _runReveal(int run, String victim, List<UnoCard> cards) async {
+    final n = cards.length;
+    final show = revealShowMs(n);
+    await _wait(revealLeadMs);
+    for (var i = 0; i < n; i++) {
+      if (!_live(run)) return;
+      final card = cards[i];
+      final pile = _measure(_pileKey);
+      final disc = _measure(_discKey);
+      final pc = pile?.center ?? _pileC ?? _discApprox;
+      final dc = disc?.center ?? _discApprox;
+      final pw = pile?.width ?? _discApproxW * 0.8;
+      final dw = disc?.width ?? _discApproxW;
+      final spot = Offset((pc.dx + dc.dx) / 2, (pc.dy + dc.dy) / 2);
+      final id = _rvSeq++;
+      Sfx.instance.play('card_draw');
+      setState(() {
+        _rv = _Rv(
+          id: id,
+          card: card,
+          phase: 0,
+          from: pc,
+          to: spot,
+          fromW: pw,
+          toW: dw * 1.12,
+          fromBack: true,
+        );
+      });
+      await _wait(revealFlyMs + 30);
+      if (!_live(run)) return;
+      setState(() {
+        final r0 = _rv;
+        if (r0 != null) _rv = r0.hold();
+      });
+      await _wait(show);
+      if (!_live(run)) return;
+
+      final me = widget.client.pid;
+      final g = widget.client.state;
+      final cur = _rv;
+      if (g == null || cur == null) return;
+      Offset to = cur.to;
+      double toW = cur.toW;
+      double toA = 0;
+      bool toBack = false;
+      if (victim == me) {
+        final hp = _handTarget(g, card.id);
+        if (hp != null) {
+          to = hp.center;
+          toW = hp.width;
+        }
+      } else {
+        final sp = _seatPos[victim];
+        if (sp != null) {
+          to = sp.slot.cardCenter(sp.count, sp.count + 1);
+          toW = sp.slot.cardWidth;
+          toA = sp.slot.cardAngle;
+          toBack = true;
+        }
+      }
+      setState(() {
+        _rv = _Rv(
+          id: id,
+          card: card,
+          phase: 2,
+          from: cur.to,
+          to: to,
+          fromW: cur.toW,
+          toW: toW,
+          toA: toA,
+          toBack: toBack,
+        );
+      });
+      await _wait(revealFlyMs + 30);
+      if (!_live(run)) return;
+
+      Sfx.instance.play('card_play');
+      setState(() {
+        if (victim == me) {
+          _holdHand.remove(card.id);
+          _instant.add('h_${card.id}');
+        } else {
+          final idx = _seatPos[victim]?.count ?? 0;
+          final left = (_holdBot[victim] ?? 0) - 1;
+          if (left <= 0) {
+            _holdBot.remove(victim);
+          } else {
+            _holdBot[victim] = left;
+          }
+          _instant.add('o_${victim}_$idx');
+        }
+        _rv = null;
+      });
+      await _wait(revealGapMs);
+    }
+    if (!_live(run)) return;
+    setState(() {
+      _holdBot.remove(victim);
+      _holdHand.clear();
+      _instant.clear();
+      _rv = null;
+    });
+  }
+
+  Widget _revealView(_Rv r) {
+    if (r.phase == 1) {
+      final w = r.toW;
+      final h = w * 1.5;
+      return Positioned(
+        key: ValueKey('rv_${r.id}_1'),
+        left: r.to.dx - w / 2,
+        top: r.to.dy - h / 2,
+        width: w,
+        height: h,
+        child: IgnorePointer(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.93, end: 1.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            builder: (context, v, child) =>
+                Transform.scale(scale: v, child: child),
+            child: UnoCardView(card: r.card, width: w, showIndex: true),
+          ),
+        ),
+      );
+    }
+    return RevealFlight(
+      key: ValueKey('rv_${r.id}_${r.phase}'),
+      card: r.card,
+      from: r.from,
+      to: r.to,
+      fromWidth: r.fromW,
+      toWidth: r.toW,
+      fromAngle: r.fromA,
+      toAngle: r.toA,
+      fromBack: r.fromBack,
+      toBack: r.toBack,
+      onDone: () {},
+    );
   }
 
   void _landed(_Flight f) {
@@ -659,7 +937,47 @@ class _TableScreenState extends State<TableScreen> {
                 )
               : null,
         ),
+        if (!s.out && s.count == 1)
+          SizedBox(
+            width: 44,
+            height: 0,
+            child: OverflowBox(
+              minHeight: 0,
+              maxHeight: 22,
+              maxWidth: 64,
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: _unoTag(),
+              ),
+            ),
+          ),
       ],
+    );
+  }
+
+  Widget _unoTag() {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.6, end: 1.0),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutBack,
+      builder: (context, v, child) => Transform.scale(scale: v, child: child),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE53935),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white, width: 1),
+        ),
+        child: const Text(
+          'UNO!',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
+        ),
+      ),
     );
   }
 
@@ -792,7 +1110,7 @@ class _TableScreenState extends State<TableScreen> {
     final tw = 198 * csc;
     final rowH = max(144 * csc, 117 * csc + 24);
 
-    final hand = [...g.hand];
+    final hand = g.hand.where((c) => !_holdHand.contains(c.id)).toList();
     if (widget.settings.autoSort) hand.sort(_cmp);
     final n = hand.length;
     final rows = n > 7 ? 2 : 1;
@@ -834,7 +1152,7 @@ class _TableScreenState extends State<TableScreen> {
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final slot = slots[i];
-      final cnt = s.out ? 0 : s.count;
+      final cnt = _shownCount(s);
       _seatPos[s.pid] = _SeatPos(slot, cnt);
       final order = [for (var k = 0; k < cnt; k++) k];
       final sper = slot.perRow(cnt);
@@ -846,9 +1164,12 @@ class _TableScreenState extends State<TableScreen> {
       });
       for (final k in order) {
         final fk = 'o_${s.pid}_$k';
+        final inst = _instant.contains(fk);
+        if (inst) seenNow.add(fk);
         out.add(FlyCard(
           key: ValueKey(fk),
-          delay: delayFor(fk),
+          instant: inst,
+          delay: inst ? Duration.zero : delayFor(fk),
           from: pile,
           to: slot.cardCenter(k, cnt),
           width: slot.cardWidth,
@@ -861,7 +1182,7 @@ class _TableScreenState extends State<TableScreen> {
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final active = g.turn == s.pid && g.winner == null;
-      final cp = slots[i].chipAt(s.out ? 0 : s.count);
+      final cp = slots[i].chipAt(_shownCount(s));
       out.add(Positioned(
         left: cp.dx,
         top: cp.dy,
@@ -883,9 +1204,12 @@ class _TableScreenState extends State<TableScreen> {
       final y = h - 6 - ch / 2 - (rows - 1 - row) * ry - (ok ? raise : 0);
       _handPos[card.id] = _HandPos(Offset(x, y), cw);
       final hk = 'h_${card.id}';
+      final hinst = _instant.contains(hk);
+      if (hinst) seenNow.add(hk);
       out.add(FlyCard(
         key: ValueKey(hk),
-        delay: delayFor(hk),
+        instant: hinst,
+        delay: hinst ? Duration.zero : delayFor(hk),
         from: pile,
         to: Offset(x, y),
         width: cw,
@@ -920,6 +1244,9 @@ class _TableScreenState extends State<TableScreen> {
       ));
     }
 
+    final rv = _rv;
+    if (rv != null) out.add(_revealView(rv));
+
     out.add(Positioned(
       left: 0,
       right: 0,
@@ -927,19 +1254,21 @@ class _TableScreenState extends State<TableScreen> {
       height: statusH,
       child: Center(child: _status(g, myTurn)),
     ));
+
+    final meOut = g.seats.any((s) => s.pid == widget.client.pid && s.out);
+    if (widget.client.isLocal && meOut && g.winner == null) {
+      out.add(Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: Center(child: _speedPicker()),
+      ));
+    }
     return out;
   }
 
   Widget _status(GameView g, bool myTurn) {
-    final c = widget.client;
-    final out = g.seats.any((s) => s.pid == c.pid && s.out);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _statusRow(g, myTurn),
-        if (c.isLocal && out && g.winner == null) _speedPicker(),
-      ],
-    );
+    return _statusRow(g, myTurn);
   }
 
   Widget _speedPicker() {
@@ -1225,6 +1554,8 @@ class _TableScreenState extends State<TableScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
+            _boxW = box.maxWidth;
+            _boxH = box.maxHeight;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               final m = _measure(_pileKey);
