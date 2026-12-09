@@ -5,6 +5,7 @@ import '../lang.dart';
 
 class MenuScreen extends StatefulWidget {
   final VoidCallback onPlay;
+  final VoidCallback onStats;
   final VoidCallback onOptions;
   final VoidCallback onHelp;
   final VoidCallback onCredits;
@@ -15,6 +16,7 @@ class MenuScreen extends StatefulWidget {
   const MenuScreen({
     super.key,
     required this.onPlay,
+    required this.onStats,
     required this.onOptions,
     required this.onHelp,
     required this.onCredits,
@@ -31,7 +33,7 @@ class _MenuScreenState extends State<MenuScreen>
   static const int _logoStartMs = 250;
   static const int _logoEndMs = 1250;
   static const int _btnFirstMs = 1150;
-  static const int _btnStepMs = 270;
+  static const int _btnStepMs = 230;
   static const int _btnDurMs = 780;
   static const int _footStartMs = 2400;
 
@@ -77,7 +79,7 @@ class _MenuScreenState extends State<MenuScreen>
       ),
     );
     _btn = [
-      for (var i = 0; i < 5; i++)
+      for (var i = 0; i < 6; i++)
         CurvedAnimation(
           parent: _c,
           curve: Interval(
@@ -165,6 +167,23 @@ class _MenuScreenState extends State<MenuScreen>
             1,
             travel,
             NmBoard(
+              label: tr('Statistics', 'Statistik'),
+              shadow: kNmGreen,
+              onTap: widget.onStats,
+              cards: const [
+                NmMiniCard(
+                  color: kNmGreen,
+                  icon: Icons.bar_chart,
+                  width: 40,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _rise(
+            2,
+            travel,
+            NmBoard(
               label: tr('Options', 'Opsi'),
               shadow: kNmBlue,
               onTap: widget.onOptions,
@@ -179,7 +198,7 @@ class _MenuScreenState extends State<MenuScreen>
           ),
           const SizedBox(height: 14),
           _rise(
-            2,
+            3,
             travel,
             NmBoard(
               label: tr('Help', 'Bantuan'),
@@ -197,7 +216,7 @@ class _MenuScreenState extends State<MenuScreen>
           ),
           const SizedBox(height: 14),
           _rise(
-            3,
+            4,
             travel,
             NmBoard(
               label: tr('Credits', 'Kredit'),
@@ -215,7 +234,7 @@ class _MenuScreenState extends State<MenuScreen>
           ),
           const SizedBox(height: 14),
           _rise(
-            4,
+            5,
             travel,
             NmBoard(
               label: tr('Exit', 'Keluar'),

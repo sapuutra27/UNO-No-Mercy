@@ -114,6 +114,12 @@ class OptionsScreen extends StatelessWidget {
                   value: settings.autoSort,
                   onChanged: settings.setAutoSort,
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Haptic feedback', 'Getaran (haptic)')),
+                  value: settings.haptic,
+                  onChanged: settings.setHaptic,
+                ),
               ],
             ),
           ),

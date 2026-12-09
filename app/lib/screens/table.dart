@@ -9,9 +9,12 @@ import '../engine.dart'
 import '../models.dart';
 import '../session.dart';
 import '../settings.dart';
+import '../stats.dart';
+import '../emotes.dart';
+import '../haptics.dart';
 import '../widgets/bot_face.dart';
 import '../widgets/fly_card.dart';
-import '../widgets/nm_ui.dart' show nmAccent;
+import '../widgets/nm_ui.dart' show nmAccent, NmSection, kNmInk;
 import '../widgets/seat_layout.dart';
 import '../widgets/uno_card.dart';
 import '../lang.dart';
@@ -98,6 +101,13 @@ class _Rv {
         fromW: toW,
         toW: toW,
       );
+}
+
+class _Em {
+  final int id;
+  final String emoji;
+
+  const _Em(this.id, this.emoji);
 }
 
 class _Notice {
@@ -248,6 +258,12 @@ class _TableScreenState extends State<TableScreen> {
   int _rvSeq = 0;
   double _boxW = 0;
   double _boxH = 0;
+  StreamSubscription<EmoteEvent>? _emSub;
+  final Map<String, _Em> _emotes = {};
+  final Map<String, Timer> _emTimers = {};
+  final Map<String, Offset> _chipPos = {};
+  int _emSeq = 0;
+  int _emLast = 0;
 
   @override
   void initState() {
@@ -255,6 +271,7 @@ class _TableScreenState extends State<TableScreen> {
     _prev = widget.client.state;
     widget.client.addListener(_onState);
     _sub = widget.client.toasts.listen(_pushNotice);
+    _emSub = widget.client.emotes.listen(_onEmote);
     Sfx.instance.setInGame(true);
     final first = _prev;
     if (first != null) _dealSound(first);
@@ -310,11 +327,47 @@ class _TableScreenState extends State<TableScreen> {
       if (!mounted) return;
       final cur = widget.client.state;
       if (cur == null || cur.winner != null || cur.turnSeq != seq) return;
+      Haptics.medium();
       Sfx.instance.startLow();
     });
     _lowEnd = Timer(Duration(milliseconds: g.turnLeft < 0 ? 0 : g.turnLeft), () {
       Sfx.instance.stopLow();
     });
+  }
+
+  void _haptic(GameView p, GameView g) {
+    final me = widget.client.pid;
+    if (g.round != p.round) return;
+    if (g.winner != null && p.winner == null) {
+      if (g.winner == me) {
+        Haptics.success();
+      } else {
+        Haptics.heavy();
+      }
+      return;
+    }
+    final d = g.hand.length - p.hand.length;
+    if (d >= 4) {
+      Haptics.heavy();
+    } else if (d >= 2) {
+      Haptics.medium();
+    } else if (d == 1) {
+      Haptics.light();
+    } else if (g.winner == null && g.turn == me && p.turn != me) {
+      Haptics.medium();
+    }
+    if (g.unoPid == me && p.unoPid != me) Haptics.medium();
+  }
+
+  void _recordStats(GameView g) {
+    final me = widget.client.pid;
+    final i = g.seats.indexWhere((s) => s.pid == me);
+    if (i < 0) return;
+    final mode = widget.client.isLocal ? StatMode.solo : StatMode.online;
+    final st = GameStats.instance;
+    st.recordRound(mode, won: g.winner == me, myScore: g.seats[i].score);
+    final mw = g.matchWinner;
+    if (mw != null) st.recordMatch(mode, won: mw == me);
   }
 
   void _sound(GameView p, GameView g) {
@@ -325,6 +378,7 @@ class _TableScreenState extends State<TableScreen> {
       return;
     }
     if (g.winner != null && p.winner == null) {
+      _recordStats(g);
       if (g.top.id != p.top.id) a.playLanding();
       final mw = g.matchWinner;
       if (mw != null) {
@@ -352,6 +406,113 @@ class _TableScreenState extends State<TableScreen> {
     if (g.unoPid != null && g.unoPid != p.unoPid) {
       a.playLater('uno', Sfx.unoLeadMs + Sfx.playLandMs);
     }
+  }
+
+  void _onEmote(EmoteEvent e) {
+    if (!mounted) return;
+    if (e.pid != widget.client.pid) Haptics.tap();
+    final id = ++_emSeq;
+    _emTimers[e.pid]?.cancel();
+    setState(() => _emotes[e.pid] = _Em(id, e.emoji));
+    _emTimers[e.pid] = Timer(const Duration(milliseconds: 2600), () {
+      if (!mounted) return;
+      if (_emotes[e.pid]?.id == id) setState(() => _emotes.remove(e.pid));
+    });
+  }
+
+  void _openEmotes() {
+    Sfx.instance.play('click');
+    Haptics.tap();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: kNmInk,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) {
+        Widget cell(String e, double size) => InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                final now = DateTime.now().millisecondsSinceEpoch;
+                Navigator.of(ctx).pop();
+                if (now - _emLast < 1200) return;
+                _emLast = now;
+                Haptics.light();
+                widget.client.sendEmote(e);
+              },
+              child: SizedBox(
+                width: size + 16,
+                height: size + 16,
+                child: Center(
+                  child: Text(e, style: TextStyle(fontSize: size)),
+                ),
+              ),
+            );
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.6,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  NmSection(tr('Quick emotes', 'Emote cepat')),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      for (final e in kEmotes.take(kFavEmotes)) cell(e, 34),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  NmSection(tr('All emotes', 'Semua emote')),
+                  Wrap(
+                    spacing: 2,
+                    runSpacing: 2,
+                    children: [for (final e in kEmotes) cell(e, 28)],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _emoteBubble(_Em em) {
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('em_${em.id}'),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 2500),
+      builder: (context, t, _) {
+        final pop = t < 0.14 ? Curves.easeOutBack.transform(t / 0.14) : 1.0;
+        final fade = t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1.0;
+        return Opacity(
+          opacity: fade.clamp(0.0, 1.0).toDouble(),
+          child: Transform.translate(
+            offset: Offset(0, -18 * t),
+            child: Transform.scale(
+              scale: 0.3 + 0.7 * pop,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black54, blurRadius: 6),
+                  ],
+                ),
+                child: Text(em.emoji, style: const TextStyle(fontSize: 30)),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _pushNotice(String text) {
@@ -414,6 +575,10 @@ class _TableScreenState extends State<TableScreen> {
     _sub?.cancel();
     _lowTimer?.cancel();
     _lowEnd?.cancel();
+    _emSub?.cancel();
+    for (final t in _emTimers.values) {
+      t.cancel();
+    }
     _revRun++;
     Sfx.instance.stopLow();
     Sfx.instance.cancelPending();
@@ -456,6 +621,7 @@ class _TableScreenState extends State<TableScreen> {
     _armLow(g);
     if (g == null || p == null) return;
     _sound(p, g);
+    _haptic(p, g);
     if (g.round != p.round || (p.winner != null && g.winner == null)) {
       setState(_resetFx);
       return;
@@ -678,6 +844,7 @@ class _TableScreenState extends State<TableScreen> {
       if (!_live(run)) return;
 
       Sfx.instance.play('card_play');
+      Haptics.tap();
       setState(() {
         if (victim == me) {
           _holdHand.remove(card.id);
@@ -816,7 +983,12 @@ class _TableScreenState extends State<TableScreen> {
     final c = widget.client;
     final g = c.state;
     if (g == null || g.winner != null) return;
-    if (g.turn != c.pid || !g.playable.contains(card.id)) return;
+    if (g.turn != c.pid) return;
+    if (!g.playable.contains(card.id)) {
+      Haptics.warn();
+      return;
+    }
+    Haptics.light();
     String? color;
     String? target;
     if (card.isWild) {
@@ -1183,6 +1355,7 @@ class _TableScreenState extends State<TableScreen> {
       final s = others[i];
       final active = g.turn == s.pid && g.winner == null;
       final cp = slots[i].chipAt(_shownCount(s));
+      _chipPos[s.pid] = cp;
       out.add(Positioned(
         left: cp.dx,
         top: cp.dy,
@@ -1246,6 +1419,27 @@ class _TableScreenState extends State<TableScreen> {
 
     final rv = _rv;
     if (rv != null) out.add(_revealView(rv));
+
+    for (final entry in _emotes.entries) {
+      if (entry.key == widget.client.pid) {
+        out.add(Positioned(
+          left: 24,
+          bottom: handH + statusH + 2,
+          child: IgnorePointer(child: _emoteBubble(entry.value)),
+        ));
+      } else {
+        final cp = _chipPos[entry.key];
+        if (cp == null) continue;
+        out.add(Positioned(
+          left: cp.dx,
+          top: cp.dy,
+          child: FractionalTranslation(
+            translation: const Offset(-0.5, -1.35),
+            child: IgnorePointer(child: _emoteBubble(entry.value)),
+          ),
+        ));
+      }
+    }
 
     out.add(Positioned(
       left: 0,
@@ -1330,6 +1524,15 @@ class _TableScreenState extends State<TableScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
+          if (!c.isLocal)
+            IconButton(
+              tooltip: tr('Emotes', 'Emote'),
+              onPressed: _openEmotes,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              icon: const Icon(Icons.emoji_emotions_outlined, size: 24),
+            ),
           if (c.isLocal)
             IconButton(
               tooltip: tr('Quit', 'Keluar'),
@@ -1387,6 +1590,7 @@ class _TableScreenState extends State<TableScreen> {
               ),
               onPressed: () {
                 Sfx.instance.play('click');
+                Haptics.heavy();
                 c.callUno();
               },
               child: const Text('UNO!'),
@@ -1397,6 +1601,7 @@ class _TableScreenState extends State<TableScreen> {
             OutlinedButton(
               onPressed: () {
                 Sfx.instance.play('click');
+                Haptics.heavy();
                 c.catchUno();
               },
               child: Text(tr('Catch UNO', 'Tangkap UNO')),
