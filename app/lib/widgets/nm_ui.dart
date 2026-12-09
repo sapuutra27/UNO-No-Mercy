@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
+import '../haptics.dart';
 
 const Color kNmInk = Color(0xFF101114);
 const Color kNmBlack = Color(0xFF0B0B0C);
@@ -210,6 +211,7 @@ class _BackBtn extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: () {
           Sfx.instance.play('click');
+          Haptics.tap();
           onTap();
         },
         child: const SizedBox(
@@ -567,6 +569,7 @@ class _NmBoardState extends State<NmBoard> {
     final f = widget.onTap;
     if (f == null) return;
     Sfx.instance.play('click');
+          Haptics.tap();
     f();
   }
 
@@ -695,6 +698,7 @@ class NmChip extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         Sfx.instance.play('click');
+          Haptics.tap();
         onTap();
       },
       child: Padding(
