@@ -86,6 +86,8 @@ class GameClient extends GameSession {
   SharedPreferences? _prefs;
   bool _wantConnection = false;
   final StreamController<String> _toasts = StreamController<String>.broadcast();
+  final StreamController<EmoteEvent> _emotes =
+      StreamController<EmoteEvent>.broadcast();
 
   bool ready = false;
   String serverUrl = defaultServer;
@@ -102,6 +104,12 @@ class GameClient extends GameSession {
 
   @override
   Stream<String> get toasts => _toasts.stream;
+
+  @override
+  Stream<EmoteEvent> get emotes => _emotes.stream;
+
+  @override
+  void sendEmote(String emoji) => _send({'t': 'emote', 'e': emoji});
 
   @override
   bool get isLocal => false;
@@ -249,6 +257,11 @@ class GameClient extends GameSession {
           if (view.winner == null) showLobby = false;
           _handleEvents(m['events']);
           break;
+        case 'emote':
+          final ep = m['pid'];
+          final ee = m['e'];
+          if (ep is String && ee is String) _emotes.add(EmoteEvent(ep, ee));
+          return;
         case 'error':
           _onError(m['msg'] as String? ?? 'unknown');
           return;
@@ -358,6 +371,7 @@ class GameClient extends GameSession {
     _retry?.cancel();
     _sub?.cancel();
     _toasts.close();
+    _emotes.close();
     super.dispose();
   }
 }

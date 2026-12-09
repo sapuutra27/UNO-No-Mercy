@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'haptics.dart';
 import 'lang.dart';
 
 class AppSettings extends ChangeNotifier {
@@ -28,6 +29,7 @@ class AppSettings extends ChangeNotifier {
   double cardScale = 1.0;
   bool autoSort = true;
   bool glow = true;
+  bool haptic = true;
   int accent = 1;
   int botSpeed = 1;
   int botLevel = 1;
@@ -45,6 +47,8 @@ class AppSettings extends ChangeNotifier {
     cardScale = (p.getDouble('ui_card_scale') ?? 1.0).clamp(minScale, maxScale);
     autoSort = p.getBool('ui_auto_sort') ?? true;
     glow = p.getBool('ui_glow') ?? true;
+    haptic = p.getBool('ui_haptic') ?? true;
+    Haptics.enabled = haptic;
     accent = (p.getInt('ui_accent_v2') ?? 1).clamp(0, accents.length - 1);
     botSpeed = (p.getInt('bot_speed') ?? 1).clamp(0, speedMs.length - 1);
     botLevel = (p.getInt('bot_level') ?? 1).clamp(0, 4);
@@ -64,6 +68,7 @@ class AppSettings extends ChangeNotifier {
     await p.setDouble('ui_card_scale', cardScale);
     await p.setBool('ui_auto_sort', autoSort);
     await p.setBool('ui_glow', glow);
+    await p.setBool('ui_haptic', haptic);
     await p.setInt('ui_accent_v2', accent);
     await p.setInt('bot_speed', botSpeed);
     await p.setInt('bot_level', botLevel);
@@ -88,6 +93,14 @@ class AppSettings extends ChangeNotifier {
     glow = v;
     notifyListeners();
     persist();
+  }
+
+  void setHaptic(bool v) {
+    haptic = v;
+    Haptics.enabled = v;
+    notifyListeners();
+    persist();
+    if (v) Haptics.medium();
   }
 
   void setAccent(int v) {
@@ -141,6 +154,8 @@ class AppSettings extends ChangeNotifier {
     cardScale = 1.0;
     autoSort = true;
     glow = true;
+    haptic = true;
+    Haptics.enabled = true;
     accent = 1;
     botSpeed = 1;
     botLevel = 1;

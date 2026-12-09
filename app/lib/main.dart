@@ -16,6 +16,8 @@ import 'screens/help.dart';
 import 'screens/home.dart';
 import 'screens/lobby.dart';
 import 'screens/menu.dart';
+import 'screens/stats.dart';
+import 'stats.dart';
 import 'screens/options.dart';
 import 'screens/single_setup.dart';
 import 'screens/splash.dart';
@@ -59,6 +61,7 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     settings.addListener(_syncAudio);
     settings.load();
+    GameStats.instance.load();
     client.load();
     Sfx.instance.init().then((_) => _syncAudio()).catchError((Object e, StackTrace st) {
       AppLog.e('audio', 'init gagal', e, st);
@@ -123,7 +126,7 @@ class _UnoAppState extends State<UnoApp> with WidgetsBindingObserver {
   }
 }
 
-enum AppPage { menu, play, single, multi, options, help, credits }
+enum AppPage { menu, play, single, multi, stats, options, help, credits }
 
 class RootScreen extends StatefulWidget {
   final GameClient client;
@@ -299,6 +302,7 @@ class _RootScreenState extends State<RootScreen> {
       case AppPage.menu:
         return MenuScreen(
           onPlay: () => _go(AppPage.play),
+          onStats: () => _go(AppPage.stats),
           onOptions: () => _go(AppPage.options),
           onHelp: () => _go(AppPage.help),
           onCredits: () => _go(AppPage.credits),
@@ -319,6 +323,8 @@ class _RootScreenState extends State<RootScreen> {
         );
       case AppPage.multi:
         return HomeScreen(client: _c, onBack: _pop, onHost: _startHost);
+      case AppPage.stats:
+        return StatsScreen(onBack: _pop);
       case AppPage.options:
         return OptionsScreen(settings: widget.settings, onBack: _pop);
       case AppPage.help:

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'emotes.dart';
 import 'engine.dart';
 import 'log.dart';
 import 'models.dart';
@@ -12,6 +13,7 @@ class _Member {
   final String token;
   final String name;
   WebSocket? ws;
+  int lastEmote = 0;
 
   _Member(this.pid, this.token, this.name);
 }
@@ -415,6 +417,22 @@ class HostServer {
     final room = ctx.room;
     final member = ctx.member;
     room.lastActive = DateTime.now().millisecondsSinceEpoch;
+
+    if (t == 'emote') {
+      final e = _str(msg['e']);
+      if (!kEmotes.contains(e)) return;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - member.lastEmote < 1200) return;
+      member.lastEmote = now;
+      for (final m in room.members.values) {
+        _send(m.ws, <String, dynamic>{
+          't': 'emote',
+          'pid': member.pid,
+          'e': e,
+        });
+      }
+      return;
+    }
 
     if (t == 'start') {
       if (room.host != member.pid) {
