@@ -331,29 +331,85 @@ class _RootScreenState extends State<RootScreen> {
   Widget _screen() {
     final local = _local;
     if (local != null) {
-      return TableScreen(client: local, settings: widget.settings);
+      return KeyedSubtree(
+        key: const ValueKey<String>('table'),
+        child: TableScreen(client: local, settings: widget.settings),
+      );
     }
     if (!_c.ready || !widget.settings.ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+        key: ValueKey<String>('loading'),
+        body: Center(child: CircularProgressIndicator()),
+      );
     }
     final room = _c.room;
     if (room == null) {
-      if (_c.reconnecting) return ReconnectScreen(client: _c);
-      return _page();
+      if (_c.reconnecting) {
+        return KeyedSubtree(
+          key: const ValueKey<String>('reconnect'),
+          child: ReconnectScreen(client: _c),
+        );
+      }
+      return KeyedSubtree(
+        key: ValueKey<String>('page_${_stack.last.name}'),
+        child: _page(),
+      );
     }
     if (room.started && _c.state != null && !_c.showLobby) {
-      return TableScreen(client: _c, settings: widget.settings);
+      return KeyedSubtree(
+        key: const ValueKey<String>('table'),
+        child: TableScreen(client: _c, settings: widget.settings),
+      );
     }
-    return LobbyScreen(client: _c, hostAddresses: _hostAddrs);
+    return KeyedSubtree(
+      key: const ValueKey<String>('lobby'),
+      child: LobbyScreen(client: _c, hostAddresses: _hostAddrs),
+    );
+  }
+
+  static Widget _fadeLayout(Widget? current, List<Widget> previous) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[...previous, if (current != null) current],
+    );
+  }
+
+  Widget _fadeSwitch(Widget child, {int ms = 320}) {
+    return AnimatedSwitcher(
+      duration: Duration(milliseconds: ms),
+      reverseDuration: Duration(milliseconds: ms),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: _fadeLayout,
+      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_splash) {
-      return SplashScreen(onDone: () {
-        if (mounted) setState(() => _splash = false);
-      });
-    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 750),
+      reverseDuration: const Duration(milliseconds: 750),
+      switchInCurve: Curves.easeInOut,
+      switchOutCurve: Curves.easeInOut,
+      layoutBuilder: _fadeLayout,
+      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+      child: _splash
+          ? SplashScreen(
+              key: const ValueKey<String>('splash'),
+              onDone: () {
+                if (mounted) setState(() => _splash = false);
+              },
+            )
+          : KeyedSubtree(
+              key: const ValueKey<String>('root'),
+              child: _root(),
+            ),
+    );
+  }
+
+  Widget _root() {
     final local = _local;
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -370,7 +426,7 @@ class _RootScreenState extends State<RootScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _screen(),
+              _fadeSwitch(_screen()),
               if (_c.reconnecting && _c.room != null)
                 Positioned(
                   top: 0,

@@ -9,6 +9,14 @@ const int numberCopies = 2;
 const int targetScore = 1000;
 const int mercyBonus = 250;
 const int turnLimitMs = 20000;
+const int revealFlyMs = 430;
+const int revealGapMs = 160;
+const int revealLeadMs = 700;
+
+int revealShowMs(int n) => n <= 4 ? 640 : (n <= 8 ? 440 : 260);
+
+int revealTotalMs(int n) =>
+    revealLeadMs + n * (2 * revealFlyMs + revealShowMs(n) + revealGapMs);
 
 int cardPoints(UnoCard c) {
   if (c.type == 'num') return c.value;
@@ -64,6 +72,8 @@ class UnoEngine {
   String? unoRisk;
   int? drawnId;
   int roundGain = 0;
+  List<UnoCard> revealCards = <UnoCard>[];
+  String? revealTo;
   int turnSeq = 0;
   DateTime _deadline = DateTime.now();
   final int round;
@@ -287,6 +297,8 @@ class UnoEngine {
     }
 
     unoRisk = null;
+    revealCards = <UnoCard>[];
+    revealTo = null;
     me.hand.removeAt(pos);
     discard.add(card);
     color = card.color == 'W' ? chosen! : card.color;
@@ -338,14 +350,24 @@ class UnoEngine {
         break;
       case 'roulette':
         final victim = players[_nextIndex(turn, 1)];
+        final shown = <UnoCard>[];
         var guard = 0;
         while (guard++ < 500) {
           _ensureDraw();
           if (drawPile.isEmpty) break;
           final c = drawPile.removeLast();
           victim.hand.add(c);
+          shown.add(c);
           if (c.color == color) break;
         }
+        revealCards = shown;
+        revealTo = victim.id;
+        events.add({
+          't': 'roulette',
+          'pid': pid,
+          'victim': victim.id,
+          'n': shown.length,
+        });
         steps = 2;
         break;
     }
@@ -500,6 +522,8 @@ class UnoEngine {
       turnMs: winner == null ? turnLimitMs : 0,
       turnLeft: turnLeftMs,
       turnSeq: turnSeq,
+      reveal: List<UnoCard>.of(revealCards),
+      revealTo: revealTo,
     );
   }
 }

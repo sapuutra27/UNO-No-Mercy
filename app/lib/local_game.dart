@@ -34,6 +34,7 @@ class LocalGame extends GameSession {
   Timer? _timer;
   Timer? _turnTimer;
   bool _closed = false;
+  int _extraDelayMs = 0;
 
   LocalGame({
     required this.settings,
@@ -159,6 +160,9 @@ class LocalGame extends GameSession {
         _toasts.add(tr('$who draws a card', '$who tarik kartu'));
       } else if (t == 'uno') {
         _toasts.add('$who: UNO!');
+      } else if (t == 'roulette') {
+        final n = (ev['n'] as num?)?.toInt() ?? 0;
+        _extraDelayMs = revealTotalMs(n);
       } else if (t == 'uno_catch') {
         _toasts.add(tr('$who forgot UNO, draws ${ev['n']}', '$who lupa UNO, tarik ${ev['n']}'));
       }
@@ -168,9 +172,11 @@ class LocalGame extends GameSession {
   void _schedule() {
     _timer?.cancel();
     final e = _engine;
+    final extra = _extraDelayMs;
+    _extraDelayMs = 0;
     if (e == null || _closed || e.winner != null) return;
     if (e.players[e.turn].id == humanId) return;
-    var ms = settings.botDelayMs;
+    var ms = settings.botDelayMs + extra;
     if (e.unoRisk != null) ms += 1500;
     _timer = Timer(Duration(milliseconds: ms), _botStep);
   }

@@ -11,6 +11,7 @@ class _Track {
   final double gain;
   final AudioPlayer player;
   StreamSubscription<PlayerState>? sub;
+  StreamSubscription<void>? completeSub;
   bool loaded = false;
   bool started = false;
 
@@ -24,16 +25,17 @@ class Sfx {
 
   static const String _dir = 'audio/';
   static const int _defaultGapMs = 45;
-  static const int _defaultHoldMs = 150;
-  static const int _maxWaitMs = 1800;
+  static const int _defaultHoldMs = 90;
+  static const int _maxWaitMs = 450;
   static const int _duckTickMs = 40;
   static const double _duckAttack = 0.6;
   static const double _duckRelease = 0.12;
   static const double _gameMusicGain = 0.6;
   static const int _maxDealTicks = 60;
-  static const int dealLandMs = 240;
-  static const int playLandMs = 240;
-  static const int _cardSfxLeadMs = 170;
+  static const int dealLandMs = 300;
+  static const int playLandMs = 300;
+  static const int _cardSfxLeadMs = 40;
+  static const int unoLeadMs = 380;
   static const int resultLeadMs = 650;
 
   static const List<String> _dealNames = ['deal_a', 'deal_b', 'deal_c'];
@@ -71,22 +73,22 @@ class Sfx {
     'click': 30,
     'card_play': 60,
     'card_draw': 90,
-    'wild_cards': 300,
-    'action_cards': 300,
-    'swap_pass_cards': 300,
-    'uno': 600,
+    'wild_cards': 200,
+    'action_cards': 200,
+    'swap_pass_cards': 200,
+    'uno': 400,
     'deal_a': 20,
     'deal_b': 20,
     'deal_c': 20,
   };
 
   static const Map<String, int> _holdMs = {
-    'card_play': 150,
-    'card_draw': 450,
-    'uno': 900,
-    'wild_cards': 650,
-    'action_cards': 650,
-    'swap_pass_cards': 800,
+    'card_play': 90,
+    'card_draw': 200,
+    'uno': 0,
+    'wild_cards': 350,
+    'action_cards': 350,
+    'swap_pass_cards': 450,
     'timer_low': 0,
     'win_round': 0,
     'win_match': 0,
@@ -131,6 +133,10 @@ class Sfx {
   Timer? _duckTimer;
   final _Track _menu = _Track('music', 'music.mp3', 1.0);
   final _Track _game = _Track('bgm_game', 'bgm_game.mp3', _gameMusicGain);
+  final AudioPlayer _low = AudioPlayer(playerId: 'timer_low_loop');
+  bool _lowOn = false;
+  bool _lowLoaded = false;
+  Timer? _lowDuck;
   final Stopwatch _clock = Stopwatch()..start();
 
   Timer? _watchdog;
@@ -230,6 +236,13 @@ class Sfx {
         t.loaded = false;
         AppLog.e('audio', 'music load gagal: ${t.id}', e, st);
       }
+      t.completeSub = t.player.onPlayerComplete.listen((_) {
+        if (_ready && _wantTrack(t)) {
+          AppLog.i('audio', '${t.id} selesai, ulang otomatis');
+          t.started = false;
+          unawaited(_applyMusic());
+        }
+      });
       t.sub = t.player.onPlayerStateChanged.listen((s) {
         AppLog.i('audio', '${t.id} state: ${s.name}');
         if (_ready && t.started && _wantTrack(t)) {
@@ -241,6 +254,23 @@ class Sfx {
       }, onError: (Object e, StackTrace st) {
         AppLog.e('audio', '${t.id} stream error', e, st);
       });
+    }
+
+    try {
+      await _low.setReleaseMode(ReleaseMode.loop);
+      await _low.setPlayerMode(PlayerMode.mediaPlayer);
+      await _low.setAudioContext(
+        AudioContextConfig(
+          focus: AudioContextConfigFocus.mixWithOthers,
+          stayAwake: false,
+        ).build(),
+      );
+      await _low.setSource(AssetSource('${_dir}timer_low.wav'));
+      _lowLoaded = true;
+      AppLog.i('audio', 'timer_low loop load ok');
+    } catch (e, st) {
+      _lowLoaded = false;
+      AppLog.e('audio', 'timer_low loop load gagal', e, st);
     }
 
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) => _check());
@@ -280,12 +310,20 @@ class Sfx {
     if (changed) {
       AppLog.i('audio', 'config sfx=$sfxOn music=$musicOn sfxVol=$sfxVol musicVol=$musicVol');
     }
+    if (_lowOn) {
+      if (!sfxOn || sfxVol <= 0) {
+        stopLow();
+      } else {
+        unawaited(_low.setVolume(sfxVol).catchError((Object _) {}));
+      }
+    }
     unawaited(_applyMusic());
   }
 
   void pause() {
     if (_paused) return;
     _paused = true;
+    stopLow();
     AppLog.i('audio', 'app ke background, musik pause');
     unawaited(_applyMusic());
   }
@@ -318,6 +356,7 @@ class Sfx {
     final st = t.player.state;
     if (want) {
       if (!t.started || st == PlayerState.stopped || st == PlayerState.completed) {
+        await t.player.setReleaseMode(ReleaseMode.loop);
         await t.player.play(AssetSource('$_dir${t.file}'), volume: vol);
         t.started = true;
         AppLog.i('audio', '${t.id} play');
@@ -377,6 +416,42 @@ class Sfx {
     }
   }
 
+  void startLow() {
+    if (!_ready || !_lowLoaded || _lowOn || _paused) return;
+    if (!sfxOn || sfxVol <= 0) return;
+    _lowOn = true;
+    AppLog.i('audio', 'timer_low loop mulai');
+    _duckMusic('timer_low');
+    _lowDuck?.cancel();
+    _lowDuck = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      if (_lowOn) _duckMusic('timer_low');
+    });
+    () async {
+      try {
+        await _low.setReleaseMode(ReleaseMode.loop);
+        await _low.play(AssetSource('${_dir}timer_low.wav'), volume: sfxVol);
+        if (!_lowOn) await _low.stop();
+      } catch (e, st) {
+        AppLog.e('audio', 'timer_low loop gagal', e, st);
+      }
+    }();
+  }
+
+  void stopLow() {
+    if (!_lowOn) return;
+    _lowOn = false;
+    _lowDuck?.cancel();
+    _lowDuck = null;
+    AppLog.i('audio', 'timer_low loop berhenti');
+    () async {
+      try {
+        await _low.stop();
+      } catch (e, st) {
+        AppLog.e('audio', 'timer_low stop gagal', e, st);
+      }
+    }();
+  }
+
   void cancelPending() {
     for (final t in _timers) {
       t.cancel();
@@ -392,7 +467,7 @@ class Sfx {
     }
     final now = _clock.elapsedMilliseconds;
     var at = now + (delayMs < 0 ? 0 : delayMs);
-    if (name != 'click') {
+    if (name != 'click' && name != 'uno') {
       if (_laneFree > at) {
         final capped = min(_laneFree, now + _maxWaitMs);
         if (capped > at) {
@@ -485,9 +560,16 @@ class Sfx {
     _timers.clear();
     _duckTimer?.cancel();
     _duckTimer = null;
+    _lowDuck?.cancel();
+    _lowDuck = null;
+    _lowOn = false;
+    try {
+      await _low.dispose();
+    } catch (_) {}
     _watchdog?.cancel();
     for (final t in [_menu, _game]) {
       await t.sub?.cancel();
+      await t.completeSub?.cancel();
       try {
         await t.player.dispose();
       } catch (_) {}
