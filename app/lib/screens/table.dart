@@ -1472,7 +1472,7 @@ class _TableScreenState extends State<TableScreen> {
       order.sort((a, b) {
         final ra = a ~/ sper;
         final rb = b ~/ sper;
-        if (ra != rb) return ra - rb;
+        if (ra != rb) return rb - ra;
         return slot.topFirst ? b.compareTo(a) : a.compareTo(b);
       });
       for (final k in order) {

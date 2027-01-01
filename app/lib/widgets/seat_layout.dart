@@ -20,7 +20,9 @@ class SeatSlot {
 
   Offset get inward => Offset(-sin(angle), cos(angle));
 
-  Offset get center => edge + inward * (cardHeight / 2);
+  Offset get border => edge - inward * SeatLayout.pad;
+
+  Offset get center => border;
 
   double get cardAngle => angle > 0 ? angle - pi : angle + pi;
 
@@ -36,7 +38,7 @@ class SeatSlot {
     return max(0.0, min(cardWidth * 0.34, (length - cardWidth) / (per - 1)));
   }
 
-  double depth(int count) => cardHeight + (rows(count) - 1) * rowOffset;
+  double depth(int count) => cardHeight / 2 + (rows(count) - 1) * rowOffset;
 
   Offset cardCenter(int index, int count) {
     if (count <= 0) return center;
@@ -50,16 +52,23 @@ class SeatSlot {
     return center + dir * o + inward * (row * rowOffset);
   }
 
-  Offset chipAt(int count) => edge + inward * (depth(max(1, count)) / 2);
+  Offset chipAt(int count) =>
+      border +
+      inward *
+          max(angle == 0 ? SeatLayout.chipTop : SeatLayout.chipSide,
+              depth(max(1, count)) * 0.75);
 }
 
 class SeatLayout {
   static const double pad = 4;
   static const double maxFan = 230;
 
+  static const double chipSide = 34;
+  static const double chipTop = 30;
+
   static double sideDepth(double cardW) {
     final ch = cardW * 1.5;
-    return pad + ch + ch * 0.42;
+    return max(chipSide * 2, ch * 0.5 + ch * 0.42);
   }
 
   static double topZone(double cardW) => sideDepth(cardW) + 8;
