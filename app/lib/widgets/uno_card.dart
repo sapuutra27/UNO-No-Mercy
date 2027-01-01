@@ -33,7 +33,53 @@ String colorName(String c) {
   }
 }
 
+const String _cardRoot = 'assets/cards';
+const int _cardCacheWidth = 384;
+
+const Map<String, String> _colorFolders = {
+  'R': 'red',
+  'Y': 'yellow',
+  'G': 'green',
+  'B': 'blue',
+};
+
+const Map<String, String> _colorFaces = {
+  'draw2': '+2',
+  'draw4': '+4',
+  'skip': 'skip',
+  'skipall': 'skip_everyone',
+  'reverse': 'reversee',
+  'discardall': 'discard_all',
+};
+
+const Map<String, String> _wildFaces = {
+  'wrev4': '+4_reverse',
+  'wdraw6': '+6',
+  'wdraw10': '+10',
+  'roulette': 'color',
+};
+
+String cardAsset(String color, String type, int value) {
+  final folder = _colorFolders[color];
+  if (folder == null) return '$_cardRoot/wild/wild_cards_${_wildFaces[type]}.png';
+  var face = _colorFaces[type] ?? '$value';
+  if (type == 'num' && value == 0) face = "0's_pass";
+  if (type == 'num' && value == 7) face = "7's_swap";
+  return '$_cardRoot/$folder/${folder}_$face.png';
+}
+
+List<String> _allCardAssets() => [
+      '$_cardRoot/back_card.png',
+      for (final c in _colorFolders.keys) ...[
+        for (var v = 0; v <= 9; v++) cardAsset(c, 'num', v),
+        for (final t in _colorFaces.keys) cardAsset(c, t, -1),
+      ],
+      for (final t in _wildFaces.keys) cardAsset('W', t, -1),
+    ];
+
 class UnoCardView extends StatelessWidget {
+  static bool _warmed = false;
+
   final UnoCard? card;
   final double width;
   final bool faceDown;
@@ -49,8 +95,21 @@ class UnoCardView extends StatelessWidget {
     this.dimmed = false,
   });
 
+  static void _warmUp(BuildContext context) {
+    if (_warmed) return;
+    _warmed = true;
+    for (final path in _allCardAssets()) {
+      precacheImage(
+        ResizeImage(AssetImage(path), width: _cardCacheWidth),
+        context,
+        onError: (_, __) {},
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _warmUp(context);
     final body = _body();
     if (!dimmed) return body;
     return ColorFiltered(
@@ -60,171 +119,27 @@ class UnoCardView extends StatelessWidget {
   }
 
   Widget _body() {
+    final c = card;
+    final path = faceDown || c == null
+        ? '$_cardRoot/back_card.png'
+        : cardAsset(c.color, c.type, c.value);
     final height = width * 1.5;
-    final radius = BorderRadius.circular(width * 0.16);
-    if (faceDown || card == null) {
-      return Container(
+    return Image.asset(
+      path,
+      width: width,
+      height: height,
+      fit: BoxFit.fill,
+      cacheWidth: _cardCacheWidth,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: const Color(0xFF16171B),
-          borderRadius: radius,
-          border: Border.all(color: Colors.white, width: 3),
+          color: colorOf(faceDown || c == null ? 'W' : c.color),
+          borderRadius: BorderRadius.circular(width * 0.16),
         ),
-        alignment: Alignment.center,
-        child: Text(
-          'NO\nMERCY',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: const Color(0xFFE53935),
-            fontWeight: FontWeight.w900,
-            fontSize: width * 0.22,
-            height: 1.1,
-          ),
-        ),
-      );
-    }
-    final c = card!;
-    final wild = c.isWild;
-    final bg = colorOf(c.color);
-    final fg = (!wild && c.color == 'Y') ? Colors.black : Colors.white;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: wild ? null : bg,
-        gradient: wild
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFE53935),
-                  Color(0xFFE53935),
-                  Color(0xFFFDD835),
-                  Color(0xFFFDD835),
-                  Color(0xFF43A047),
-                  Color(0xFF43A047),
-                  Color(0xFF1E88E5),
-                  Color(0xFF1E88E5),
-                ],
-                stops: [0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1],
-              )
-            : null,
-        borderRadius: radius,
-        border: Border.all(color: Colors.white, width: 3),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Center(
-            child: wild
-                ? Container(
-                    padding: EdgeInsets.all(width * 0.1),
-                    decoration: const BoxDecoration(
-                      color: Color(0xE6000000),
-                      shape: BoxShape.circle,
-                    ),
-                    child: _face(c, width, Colors.white),
-                  )
-                : _face(c, width, fg),
-          ),
-          if (showIndex)
-            Positioned(
-              left: width * 0.08,
-              top: width * 0.04,
-              child: _corner(c, width, wild ? Colors.white : fg),
-            ),
-        ],
       ),
     );
-  }
-
-  Widget _corner(UnoCard c, double w, Color fg) {
-    final s = w * 0.2;
-    final shadows = c.isWild
-        ? const [Shadow(color: Colors.black, blurRadius: 3)]
-        : null;
-    final t = TextStyle(
-      color: fg,
-      fontSize: s,
-      fontWeight: FontWeight.w900,
-      height: 1,
-      shadows: shadows,
-    );
-    switch (c.type) {
-      case 'num':
-        return Text('${c.value}', style: t);
-      case 'draw2':
-        return Text('+2', style: t);
-      case 'draw4':
-        return Text('+4', style: t);
-      case 'wdraw6':
-        return Text('+6', style: t);
-      case 'wdraw10':
-        return Text('+10', style: t);
-      case 'skip':
-      case 'skipall':
-        return Icon(Icons.block, color: fg, size: s, shadows: shadows);
-      case 'reverse':
-      case 'wrev4':
-        return Icon(Icons.swap_horiz, color: fg, size: s, shadows: shadows);
-      case 'discardall':
-        return Icon(Icons.delete_sweep, color: fg, size: s, shadows: shadows);
-      case 'roulette':
-        return Icon(Icons.casino, color: fg, size: s, shadows: shadows);
-      default:
-        return Text('?', style: t);
-    }
-  }
-
-  Widget _face(UnoCard c, double w, Color fg) {
-    final big = TextStyle(
-      color: fg,
-      fontSize: w * 0.42,
-      fontWeight: FontWeight.w900,
-    );
-    final mid = TextStyle(
-      color: fg,
-      fontSize: w * 0.3,
-      fontWeight: FontWeight.w900,
-    );
-    switch (c.type) {
-      case 'num':
-        return Text('${c.value}', style: big);
-      case 'draw2':
-        return Text('+2', style: big);
-      case 'draw4':
-        return Text('+4', style: big);
-      case 'wdraw6':
-        return Text('+6', style: mid);
-      case 'wdraw10':
-        return Text('+10', style: mid);
-      case 'skip':
-        return Icon(Icons.block, color: fg, size: w * 0.55);
-      case 'skipall':
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.block, color: fg, size: w * 0.36),
-            Text('ALL', style: TextStyle(color: fg, fontSize: w * 0.18, fontWeight: FontWeight.w900)),
-          ],
-        );
-      case 'reverse':
-        return Icon(Icons.swap_horiz, color: fg, size: w * 0.58);
-      case 'wrev4':
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.swap_horiz, color: fg, size: w * 0.3),
-            Text('+4', style: TextStyle(color: fg, fontSize: w * 0.22, fontWeight: FontWeight.w900)),
-          ],
-        );
-      case 'discardall':
-        return Icon(Icons.delete_sweep, color: fg, size: w * 0.5);
-      case 'roulette':
-        return Icon(Icons.casino, color: fg, size: w * 0.45);
-      default:
-        return Text('?', style: big);
-    }
   }
 }
