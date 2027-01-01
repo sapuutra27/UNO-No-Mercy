@@ -22,7 +22,7 @@ class SeatSlot {
 
   Offset get center => edge + inward * (cardHeight / 2);
 
-  double get cardAngle => angle;
+  double get cardAngle => angle > 0 ? angle - pi : angle + pi;
 
   bool get topFirst => sin(angle) > 0.5;
 

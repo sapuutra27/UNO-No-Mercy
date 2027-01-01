@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
 import '../haptics.dart';
+import 'uno_card.dart';
 
 const Color kNmInk = Color(0xFF101114);
 const Color kNmBlack = Color(0xFF0B0B0C);
@@ -408,81 +407,27 @@ class NmSection extends StatelessWidget {
 }
 
 class NmMiniCard extends StatelessWidget {
-  final Color color;
-  final String? corner;
-  final String? mark;
-  final IconData? icon;
-  final bool wild;
+  final String color;
+  final String type;
+  final int value;
   final double width;
 
   const NmMiniCard({
     super.key,
     required this.color,
-    this.corner,
-    this.mark,
-    this.icon,
-    this.wild = false,
+    required this.type,
+    this.value = -1,
     this.width = 40,
   });
 
-  Widget _symbol() {
-    if (wild) {
-      final s = width * 0.15;
-      Widget sq(Color c) => Container(
-            width: s,
-            height: s,
-            margin: EdgeInsets.all(width * 0.012),
-            decoration: BoxDecoration(
-              color: c,
-              borderRadius: BorderRadius.circular(1.5),
-            ),
-          );
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [sq(kNmRed), sq(kNmYellow)],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [sq(kNmBlue), sq(kNmGreen)],
-          ),
-        ],
-      );
-    }
-    if (icon != null) {
-      return Icon(icon, color: color, size: width * 0.5);
-    }
-    return Text(
-      mark ?? '',
-      style: TextStyle(
-        color: color,
-        fontSize: width * 0.4,
-        fontWeight: FontWeight.w900,
-        height: 1,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final iw = width * 0.88;
-    final ih = width * 1.5 - width * 0.12;
-    final c = corner;
-    final cornerStyle = TextStyle(
-      color: Colors.white,
-      fontSize: width * 0.17,
-      fontWeight: FontWeight.w900,
-      height: 1,
-    );
+    final radius = BorderRadius.circular(width * 0.12);
     return Container(
       width: width,
       height: width * 1.5,
-      padding: EdgeInsets.all(width * 0.06),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(width * 0.14),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: const Color(0x8C000000),
@@ -491,40 +436,16 @@ class NmMiniCard extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(width * 0.1),
-        child: ColoredBox(
-          color: wild ? kNmBlack : color,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                left: iw * 0.1,
-                right: iw * 0.1,
-                top: ih * 0.19,
-                bottom: ih * 0.19,
-                child: Transform.rotate(
-                  angle: math.pi / 6,
-                  child: const ClipOval(child: ColoredBox(color: Colors.white)),
-                ),
-              ),
-              Center(child: _symbol()),
-              if (c != null) ...[
-                Positioned(
-                  left: iw * 0.09,
-                  top: ih * 0.06,
-                  child: Text(c, style: cornerStyle),
-                ),
-                Positioned(
-                  right: iw * 0.09,
-                  bottom: ih * 0.06,
-                  child: Transform.rotate(
-                    angle: math.pi,
-                    child: Text(c, style: cornerStyle),
-                  ),
-                ),
-              ],
-            ],
+      child: Image.asset(
+        cardAsset(color, type, value),
+        fit: BoxFit.fill,
+        cacheWidth: 384,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorOf(color),
+            borderRadius: radius,
           ),
         ),
       ),
