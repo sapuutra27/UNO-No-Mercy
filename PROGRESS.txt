@@ -16,7 +16,7 @@ STATUS
 [x] 0. README: Real card artwork dicentang
 [x] 1. Wild Color Roulette: korban yang memilih warna, bukan pemain yang memainkan
 [x] 2. Kartu +6: angka 6 terlalu besar, samakan ukurannya dengan angka pada +10 (edit tekstur di app/assets/cards/wild)
-[ ] 3. Emote tampil di dalam bulatan profil, supaya emote pemain atas tidak ketutupan
+[x] 3. Emote tampil di dalam bulatan profil, supaya emote pemain atas tidak ketutupan
 [ ] 4. Sisa 1 kartu: tombol UNO pindah ke tengah, agak besar, kartu di belakang digelapkan sedikit
 [ ] 5. Tombol Tangkap UNO muncul di tengah untuk semua pemain, kartu digelapkan
 [ ] 6. Jeda permainan (bot, timer, input) selama animasi tarik roulette sampai warna didapat
