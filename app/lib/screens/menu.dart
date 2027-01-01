@@ -154,9 +154,8 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onPlay,
               cards: const [
                 NmMiniCard(
-                  color: kNmBlack,
-                  wild: true,
-                  corner: '+4',
+                  color: 'W',
+                  type: 'wrev4',
                   width: 40,
                 ),
               ],
@@ -172,8 +171,8 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onStats,
               cards: const [
                 NmMiniCard(
-                  color: kNmGreen,
-                  icon: Icons.bar_chart,
+                  color: 'G',
+                  type: 'discardall',
                   width: 40,
                 ),
               ],
@@ -189,8 +188,8 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onOptions,
               cards: const [
                 NmMiniCard(
-                  color: kNmBlue,
-                  icon: Icons.swap_horiz,
+                  color: 'B',
+                  type: 'reverse',
                   width: 40,
                 ),
               ],
@@ -206,9 +205,8 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onHelp,
               cards: const [
                 NmMiniCard(
-                  color: kNmYellow,
-                  mark: '?',
-                  corner: '?',
+                  color: 'Y',
+                  type: 'skipall',
                   width: 40,
                 ),
               ],
@@ -224,9 +222,9 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onCredits,
               cards: const [
                 NmMiniCard(
-                  color: kNmGreen,
-                  mark: '7',
-                  corner: '7',
+                  color: 'G',
+                  type: 'num',
+                  value: 7,
                   width: 40,
                 ),
               ],
@@ -242,8 +240,8 @@ class _MenuScreenState extends State<MenuScreen>
               onTap: widget.onExit,
               cards: const [
                 NmMiniCard(
-                  color: kNmRed,
-                  icon: Icons.block,
+                  color: 'R',
+                  type: 'skip',
                   width: 40,
                 ),
               ],
@@ -294,9 +292,8 @@ class PlayModeScreen extends StatelessWidget {
             onTap: onSingle,
             cards: const [
               NmMiniCard(
-                color: kNmYellow,
-                mark: '+2',
-                corner: '+2',
+                color: 'Y',
+                type: 'draw2',
                 width: 46,
               ),
             ],
@@ -310,9 +307,8 @@ class PlayModeScreen extends StatelessWidget {
             onTap: onMulti,
             cards: const [
               NmMiniCard(
-                color: kNmBlack,
-                wild: true,
-                corner: '+10',
+                color: 'W',
+                type: 'wdraw10',
                 width: 46,
               ),
             ],
