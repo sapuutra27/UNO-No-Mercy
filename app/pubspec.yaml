@@ -22,6 +22,12 @@ flutter:
   assets:
     - assets/audio/
     - assets/images/
+    - assets/cards/
+    - assets/cards/red/
+    - assets/cards/yellow/
+    - assets/cards/green/
+    - assets/cards/blue/
+    - assets/cards/wild/
     - assets/bots/boys/
     - assets/bots/girls/
   fonts:
