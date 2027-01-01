@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../lang.dart';
+import '../log.dart';
 
 Color colorOf(String c) {
   switch (c) {
@@ -34,7 +38,8 @@ String colorName(String c) {
 }
 
 const String _cardRoot = 'assets/cards';
-const int _cardCacheWidth = 384;
+const int _cardCacheMin = 240;
+const int _cardCacheMax = 384;
 
 const Map<String, String> _colorFolders = {
   'R': 'red',
@@ -95,30 +100,53 @@ class UnoCardView extends StatelessWidget {
     this.dimmed = false,
   });
 
-  static void _warmUp(BuildContext context) {
+  static int _cacheWidth(BuildContext context) =>
+      (MediaQuery.devicePixelRatioOf(context) * 128)
+          .round()
+          .clamp(_cardCacheMin, _cardCacheMax)
+          .toInt();
+
+  static void _warmUp(BuildContext context, int cacheWidth) {
     if (_warmed) return;
     _warmed = true;
+    AppLog.i('card', 'cacheWidth=$cacheWidth dart=${Platform.version}');
+    unawaited(_loadAll(createLocalImageConfiguration(context), cacheWidth));
+  }
+
+  static Future<void> _loadAll(ImageConfiguration config, int cacheWidth) async {
+    var failed = 0;
     for (final path in _allCardAssets()) {
-      precacheImage(
-        ResizeImage(AssetImage(path), width: _cardCacheWidth),
-        context,
-        onError: (_, __) {},
+      final done = Completer<void>();
+      final stream =
+          ResizeImage(AssetImage(path), width: cacheWidth).resolve(config);
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (info, _) {
+          info.dispose();
+          stream.removeListener(listener);
+          if (!done.isCompleted) done.complete();
+        },
+        onError: (e, _) {
+          failed++;
+          AppLog.e('card', 'gagal load $path', e);
+          stream.removeListener(listener);
+          if (!done.isCompleted) done.complete();
+        },
       );
+      stream.addListener(listener);
+      await done.future;
     }
+    AppLog.i('card', 'preload selesai, gagal=$failed');
   }
 
   @override
   Widget build(BuildContext context) {
-    _warmUp(context);
-    final body = _body();
-    if (!dimmed) return body;
-    return ColorFiltered(
-      colorFilter: const ColorFilter.mode(Color(0x8C000000), BlendMode.srcATop),
-      child: body,
-    );
+    final cacheWidth = _cacheWidth(context);
+    _warmUp(context, cacheWidth);
+    return _body(cacheWidth);
   }
 
-  Widget _body() {
+  Widget _body(int cacheWidth) {
     final c = card;
     final path = faceDown || c == null
         ? '$_cardRoot/back_card.png'
@@ -129,7 +157,9 @@ class UnoCardView extends StatelessWidget {
       width: width,
       height: height,
       fit: BoxFit.fill,
-      cacheWidth: _cardCacheWidth,
+      cacheWidth: cacheWidth,
+      color: dimmed ? const Color(0x8C000000) : null,
+      colorBlendMode: dimmed ? BlendMode.srcATop : null,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
       errorBuilder: (_, __, ___) => Container(

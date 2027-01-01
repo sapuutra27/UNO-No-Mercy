@@ -23,7 +23,7 @@ STATUS
 [x] 7. Ikon arah putaran dibuat besar, berputar di belakang tumpukan tarik dan buang
 [x] 8. Kartu lawan/bot hanya tampil separuh di tepi layar; jika banyak, slot kedua digeser ke paling atas agar terlihat banyak
 [x] 10. Ubah versi ke 1.0.0 (app/pubspec.yaml sekarang 0.1.0+1, cek juga layar credits/menu)
-[ ] 11. HP 32-bit: desain kartu tidak ter-load dan patah-patah. Optimasi untuk HP spek rendah
+[x] 11. HP 32-bit: desain kartu tidak ter-load dan patah-patah. Optimasi untuk HP spek rendah
 
 CATATAN TAHAP 1
 - State baru "roulette" di engine.dart dan src/game.js, aksi baru spin / pesan {"t":"roulette","color":"R"}.
@@ -57,3 +57,7 @@ CATATAN TAHAP 7
 CATATAN TAHAP 8
 - Kartu lawan/bot tampil separuh di tepi layar (seat_layout.dart). Jika lebih dari 7 kartu, baris kedua berada di belakang baris pertama dan menonjol ke arah tengah.
 - Belum dikompilasi dan belum dites di HP.
+
+- Gambar kartu diperkecil ke lebar 384 px, preload satu per satu, cache decode mengikuti kepadatan layar (240-384), kartu redup tanpa ColorFiltered.
+- Player audio dikurangi (minPlayers 1, maxPlayers 3) untuk error -19. Penyebab belum dipastikan.
+- Belum dikompilasi dan belum dites. Kirim log baru dari HP 32-bit, cari tag [card].

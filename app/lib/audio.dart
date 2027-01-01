@@ -57,18 +57,6 @@ class Sfx {
     'lose_match': 'lose_match.mp3',
   };
 
-  static const Map<String, int> _minPlayers = {
-    'click': 2,
-    'card_play': 3,
-    'card_draw': 2,
-    'wild_cards': 2,
-    'action_cards': 2,
-    'swap_pass_cards': 2,
-    'deal_a': 2,
-    'deal_b': 2,
-    'deal_c': 2,
-  };
-
   static const Map<String, int> _gapMs = {
     'click': 30,
     'card_play': 60,
@@ -206,8 +194,8 @@ class Sfx {
       try {
         _pools[n] = await AudioPool.create(
           source: AssetSource('$_dir${e.value}'),
-          minPlayers: _minPlayers[n] ?? 1,
-          maxPlayers: 4,
+          minPlayers: 1,
+          maxPlayers: 3,
           audioContext: AudioContextConfig(
             focus: AudioContextConfigFocus.mixWithOthers,
             stayAwake: false,
