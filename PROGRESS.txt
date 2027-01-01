@@ -40,3 +40,6 @@ CATATAN TAHAP 11 (dari unomercy.log)
 
 CATATAN TAHAP 10
 - Versi 1.0.0+2 di app/pubspec.yaml, 1.0.0 di package.json. Layar credits/menu tidak menampilkan angka versi.
+
+CATATAN TAHAP 4 DAN 5
+- Tombol UNO dan Tangkap UNO berada di tengah area kartu tangan (bawah), bukan di tengah layar. Hanya area kartu tangan yang digelapkan.

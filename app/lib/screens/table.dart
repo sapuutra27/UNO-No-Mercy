@@ -1496,12 +1496,22 @@ class _TableScreenState extends State<TableScreen> {
     if (g.winner == null && g.unoPid != null) {
       final mine = g.unoPid == widget.client.pid;
       if (mine || !meOut) {
-        out.add(const Positioned.fill(
-          key: ValueKey('uno_dim'),
-          child: IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
+        out.add(Positioned(
+          key: const ValueKey('uno_dim'),
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: handH,
+          child: const IgnorePointer(
+            child: ColoredBox(color: Color(0x80000000)),
+          ),
         ));
-        out.add(Positioned.fill(
+        out.add(Positioned(
           key: ValueKey(mine ? 'uno_call' : 'uno_catch'),
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: handH,
           child: Center(
             child: mine
                 ? _unoButton('UNO!', 32, widget.client.callUno)
