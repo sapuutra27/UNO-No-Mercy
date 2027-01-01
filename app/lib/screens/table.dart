@@ -1145,7 +1145,7 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _unoButton() {
+  Widget _unoButton(String label, double size, VoidCallback action) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 300),
@@ -1164,11 +1164,11 @@ class _TableScreenState extends State<TableScreen> {
         onPressed: () {
           Sfx.instance.play('click');
           Haptics.heavy();
-          widget.client.callUno();
+          action();
         },
-        child: const Text(
-          'UNO!',
-          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: size, fontWeight: FontWeight.w900),
         ),
       ),
     );
@@ -1493,15 +1493,23 @@ class _TableScreenState extends State<TableScreen> {
       ));
     }
 
-    if (g.winner == null && g.unoPid == widget.client.pid) {
-      out.add(const Positioned.fill(
-        key: ValueKey('uno_dim'),
-        child: IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
-      ));
-      out.add(Positioned.fill(
-        key: const ValueKey('uno_call'),
-        child: Center(child: _unoButton()),
-      ));
+    if (g.winner == null && g.unoPid != null) {
+      final mine = g.unoPid == widget.client.pid;
+      if (mine || !meOut) {
+        out.add(const Positioned.fill(
+          key: ValueKey('uno_dim'),
+          child: IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
+        ));
+        out.add(Positioned.fill(
+          key: ValueKey(mine ? 'uno_call' : 'uno_catch'),
+          child: Center(
+            child: mine
+                ? _unoButton('UNO!', 32, widget.client.callUno)
+                : _unoButton(tr('Catch UNO', 'Tangkap UNO'), 24,
+                    widget.client.catchUno),
+          ),
+        ));
+      }
     }
     return out;
   }
@@ -1550,8 +1558,6 @@ class _TableScreenState extends State<TableScreen> {
     final canDraw = myTurn && !g.drewThisTurn && !over;
     final mustPlay = myTurn && g.drewThisTurn && !over;
     final mine = g.seats.where((s) => s.pid == c.pid).toList();
-    final amOut = mine.isNotEmpty && mine.first.out;
-    final canCatch = !over && !amOut && g.unoPid != null && g.unoPid != c.pid;
     final score = mine.isEmpty ? 0 : mine.first.score;
     final roundText = tr('Round ${g.round}  ·  $score/$targetScore', 'Ronde ${g.round}  ·  $score/$targetScore');
     String text;
@@ -1627,17 +1633,6 @@ class _TableScreenState extends State<TableScreen> {
               ],
             ),
           ),
-          if (canCatch) ...[
-            OutlinedButton(
-              onPressed: () {
-                Sfx.instance.play('click');
-                Haptics.heavy();
-                c.catchUno();
-              },
-              child: Text(tr('Catch UNO', 'Tangkap UNO')),
-            ),
-            const SizedBox(width: 8),
-          ],
           if (canDraw)
             OutlinedButton(
               onPressed: c.draw,
