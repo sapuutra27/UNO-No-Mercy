@@ -1145,6 +1145,35 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  Widget _unoButton() {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutBack,
+      builder: (context, t, child) =>
+          Transform.scale(scale: 0.5 + 0.5 * t, child: child),
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFFE53935),
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: Colors.white, width: 3),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 18),
+          elevation: 10,
+        ),
+        onPressed: () {
+          Sfx.instance.play('click');
+          Haptics.heavy();
+          widget.client.callUno();
+        },
+        child: const Text(
+          'UNO!',
+          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900),
+        ),
+      ),
+    );
+  }
+
   Widget _unoTag() {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.6, end: 1.0),
@@ -1463,6 +1492,17 @@ class _TableScreenState extends State<TableScreen> {
         child: Center(child: _speedPicker()),
       ));
     }
+
+    if (g.winner == null && g.unoPid == widget.client.pid) {
+      out.add(const Positioned.fill(
+        key: ValueKey('uno_dim'),
+        child: IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
+      ));
+      out.add(Positioned.fill(
+        key: const ValueKey('uno_call'),
+        child: Center(child: _unoButton()),
+      ));
+    }
     return out;
   }
 
@@ -1511,7 +1551,6 @@ class _TableScreenState extends State<TableScreen> {
     final mustPlay = myTurn && g.drewThisTurn && !over;
     final mine = g.seats.where((s) => s.pid == c.pid).toList();
     final amOut = mine.isNotEmpty && mine.first.out;
-    final unoMine = !over && g.unoPid != null && g.unoPid == c.pid;
     final canCatch = !over && !amOut && g.unoPid != null && g.unoPid != c.pid;
     final score = mine.isEmpty ? 0 : mine.first.score;
     final roundText = tr('Round ${g.round}  ·  $score/$targetScore', 'Ronde ${g.round}  ·  $score/$targetScore');
@@ -1588,20 +1627,6 @@ class _TableScreenState extends State<TableScreen> {
               ],
             ),
           ),
-          if (unoMine) ...[
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFE53935),
-              ),
-              onPressed: () {
-                Sfx.instance.play('click');
-                Haptics.heavy();
-                c.callUno();
-              },
-              child: const Text('UNO!'),
-            ),
-            const SizedBox(width: 8),
-          ],
           if (canCatch) ...[
             OutlinedButton(
               onPressed: () {
