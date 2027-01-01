@@ -254,6 +254,8 @@ class _TableScreenState extends State<TableScreen> {
   final Set<int> _holdHand = {};
   final Set<String> _instant = {};
   _Rv? _rv;
+  bool _revealing = false;
+  Timer? _pauseTimer;
   int _revRun = 0;
   int _rvSeq = 0;
   double _boxW = 0;
@@ -275,6 +277,7 @@ class _TableScreenState extends State<TableScreen> {
     Sfx.instance.setInGame(true);
     final first = _prev;
     if (first != null) _dealSound(first);
+    _armPause(first);
     _armLow(first);
   }
 
@@ -305,6 +308,17 @@ class _TableScreenState extends State<TableScreen> {
     Sfx.instance.dealTicks(_freshCount(g));
   }
 
+  bool get _frozen => _revealing || (_pauseTimer?.isActive ?? false);
+
+  void _armPause(GameView? g) {
+    _pauseTimer?.cancel();
+    _pauseTimer = null;
+    if (g == null || g.winner != null || g.pauseLeft <= 0) return;
+    _pauseTimer = Timer(Duration(milliseconds: g.pauseLeft), () {
+      if (mounted) setState(() {});
+    });
+  }
+
   void _armLow(GameView? g) {
     final me = widget.client.pid;
     if (g == null || g.winner != null || g.turn != me || g.turnMs <= 0) {
@@ -321,7 +335,7 @@ class _TableScreenState extends State<TableScreen> {
     _lowEnd?.cancel();
     Sfx.instance.stopLow();
     _lowSeq = g.turnSeq;
-    final wait = g.turnLeft - (g.turnMs * 0.3).round();
+    final wait = g.pauseLeft + g.turnLeft - (g.turnMs * 0.3).round();
     final seq = g.turnSeq;
     _lowTimer = Timer(Duration(milliseconds: wait < 0 ? 0 : wait), () {
       if (!mounted) return;
@@ -330,7 +344,8 @@ class _TableScreenState extends State<TableScreen> {
       Haptics.medium();
       Sfx.instance.startLow();
     });
-    _lowEnd = Timer(Duration(milliseconds: g.turnLeft < 0 ? 0 : g.turnLeft), () {
+    final end = g.pauseLeft + g.turnLeft;
+    _lowEnd = Timer(Duration(milliseconds: end < 0 ? 0 : end), () {
       Sfx.instance.stopLow();
     });
   }
@@ -392,7 +407,7 @@ class _TableScreenState extends State<TableScreen> {
       a.playLanding();
       final cs = Sfx.cardSound(g.top.type, g.top.value);
       if (cs != null) a.playCardSound(cs);
-    } else {
+    } else if (!(p.roulette && !g.roulette && g.pauseLeft > 0)) {
       var n = g.hand.length - p.hand.length;
       if (n < 0) n = 0;
       for (final s in g.seats) {
@@ -575,6 +590,7 @@ class _TableScreenState extends State<TableScreen> {
     _sub?.cancel();
     _lowTimer?.cancel();
     _lowEnd?.cancel();
+    _pauseTimer?.cancel();
     _emSub?.cancel();
     for (final t in _emTimers.values) {
       t.cancel();
@@ -603,6 +619,7 @@ class _TableScreenState extends State<TableScreen> {
     _holdHand.clear();
     _instant.clear();
     _rv = null;
+    _revealing = false;
   }
 
   void _resetFx() {
@@ -618,6 +635,7 @@ class _TableScreenState extends State<TableScreen> {
     final g = widget.client.state;
     final p = _prev;
     _prev = g;
+    _armPause(g);
     _armLow(g);
     if (g == null || p == null) return;
     _sound(p, g);
@@ -626,8 +644,8 @@ class _TableScreenState extends State<TableScreen> {
       setState(_resetFx);
       return;
     }
-    if (g.top.id != p.top.id &&
-        g.top.type == 'roulette' &&
+    if (p.roulette &&
+        !g.roulette &&
         g.reveal.isNotEmpty &&
         g.revealTo != null) {
       _beginReveal(g);
@@ -734,6 +752,7 @@ class _TableScreenState extends State<TableScreen> {
       cards.addAll(g.reveal.take(n));
       _holdBot[victim] = n;
     }
+    _revealing = true;
     final run = _revRun;
     unawaited(_runReveal(run, victim, cards));
   }
@@ -807,7 +826,7 @@ class _TableScreenState extends State<TableScreen> {
       final me = widget.client.pid;
       final g = widget.client.state;
       final cur = _rv;
-      if (g == null || cur == null) return;
+      if (g == null || cur == null) break;
       Offset to = cur.to;
       double toW = cur.toW;
       double toA = 0;
@@ -869,6 +888,7 @@ class _TableScreenState extends State<TableScreen> {
       _holdHand.clear();
       _instant.clear();
       _rv = null;
+      _revealing = false;
     });
   }
 
@@ -983,7 +1003,7 @@ class _TableScreenState extends State<TableScreen> {
     final c = widget.client;
     final g = c.state;
     if (g == null || g.winner != null) return;
-    if (g.turn != c.pid) return;
+    if (g.turn != c.pid || _frozen) return;
     if (!g.playable.contains(card.id)) {
       Haptics.warn();
       return;
@@ -991,7 +1011,7 @@ class _TableScreenState extends State<TableScreen> {
     Haptics.light();
     String? color;
     String? target;
-    if (card.isWild) {
+    if (card.isWild && card.type != 'roulette') {
       color = await _pickColor();
       if (color == null) return;
     }
@@ -1044,7 +1064,7 @@ class _TableScreenState extends State<TableScreen> {
         : String.fromCharCodes(name.runes.take(1)).toUpperCase();
     final avatar = c.avatarOf(s.pid);
     final heavy = !s.out && s.count >= 20;
-    final showBar = active && g.turnMs > 0 && !s.out;
+    final showBar = active && g.turnMs > 0 && !s.out && !_frozen;
     final em = _emotes[s.pid];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1250,7 +1270,11 @@ class _TableScreenState extends State<TableScreen> {
 
   Widget _centerBlock(
       GameView g, bool myTurn, double csc, double top, double rowH, double w) {
-    final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
+    final canDraw = myTurn &&
+        !g.drewThisTurn &&
+        !g.roulette &&
+        !_frozen &&
+        g.winner == null;
     return Positioned(
       left: 0,
       right: 0,
@@ -1419,7 +1443,7 @@ class _TableScreenState extends State<TableScreen> {
       final rc = min(per, n - row * per);
       final rowW = (rc - 1) * hs + cw;
       final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
-      final ok = myTurn && g.playable.contains(card.id);
+      final ok = myTurn && !_frozen && g.playable.contains(card.id);
       final y = h - 6 - ch / 2 - (rows - 1 - row) * ry - (ok ? raise : 0);
       _handPos[card.id] = _HandPos(Offset(x, y), cw);
       final hk = 'h_${card.id}';
@@ -1493,35 +1517,95 @@ class _TableScreenState extends State<TableScreen> {
       ));
     }
 
-    if (g.winner == null && g.unoPid != null) {
-      final mine = g.unoPid == widget.client.pid;
-      if (mine || !meOut) {
-        out.add(Positioned(
-          key: const ValueKey('uno_dim'),
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: handH,
-          child: const IgnorePointer(
-            child: ColoredBox(color: Color(0x80000000)),
+    final unoMine = g.unoPid == widget.client.pid;
+    final showUno = g.winner == null && g.unoPid != null && (unoMine || !meOut);
+    final showPick = myTurn && g.roulette && !_frozen;
+    if (showUno || showPick) {
+      out.add(Positioned(
+        key: const ValueKey('hand_dim'),
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: handH,
+        child: const IgnorePointer(
+          child: ColoredBox(color: Color(0x80000000)),
+        ),
+      ));
+      out.add(Positioned(
+        key: const ValueKey('hand_actions'),
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: handH,
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showUno)
+                  KeyedSubtree(
+                    key: ValueKey(unoMine ? 'uno_call' : 'uno_catch'),
+                    child: unoMine
+                        ? _unoButton('UNO!', 32, widget.client.callUno)
+                        : _unoButton(tr('Catch UNO', 'Tangkap UNO'), 24,
+                            widget.client.catchUno),
+                  ),
+                if (showUno && showPick) const SizedBox(height: 8),
+                if (showPick) _roulettePicker(),
+              ],
+            ),
           ),
-        ));
-        out.add(Positioned(
-          key: ValueKey(mine ? 'uno_call' : 'uno_catch'),
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: handH,
-          child: Center(
-            child: mine
-                ? _unoButton('UNO!', 32, widget.client.callUno)
-                : _unoButton(tr('Catch UNO', 'Tangkap UNO'), 24,
-                    widget.client.catchUno),
-          ),
-        ));
-      }
+        ),
+      ));
     }
     return out;
+  }
+
+  Widget _roulettePicker() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          tr('Choose the roulette color', 'Pilih warna roulette'),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+            shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final k in const ['R', 'Y', 'G', 'B'])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: GestureDetector(
+                  onTap: () {
+                    Sfx.instance.play('click');
+                    Haptics.medium();
+                    widget.client.chooseRoulette(k);
+                  },
+                  child: Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: colorOf(k),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black54, blurRadius: 6),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _status(GameView g, bool myTurn) {
@@ -1565,7 +1649,8 @@ class _TableScreenState extends State<TableScreen> {
   Widget _statusRow(GameView g, bool myTurn) {
     final c = widget.client;
     final over = g.winner != null;
-    final canDraw = myTurn && !g.drewThisTurn && !over;
+    final canDraw =
+        myTurn && !g.drewThisTurn && !g.roulette && !_frozen && !over;
     final mustPlay = myTurn && g.drewThisTurn && !over;
     final mine = g.seats.where((s) => s.pid == c.pid).toList();
     final score = mine.isEmpty ? 0 : mine.first.score;
@@ -1573,6 +1658,13 @@ class _TableScreenState extends State<TableScreen> {
     String text;
     if (over) {
       text = tr('Game over', 'Permainan selesai');
+    } else if (_frozen) {
+      text = tr('Drawing roulette cards...', 'Menarik kartu roulette...');
+    } else if (g.roulette) {
+      text = myTurn
+          ? tr('Choose a color!', 'Pilih warna!')
+          : tr('${c.nameOf(g.turn)} is choosing a color',
+              '${c.nameOf(g.turn)} memilih warna');
     } else if (mustPlay) {
       text = tr('Play the card you just drew', 'Mainkan kartu yang baru ditarik');
     } else if (myTurn) {
@@ -1616,7 +1708,7 @@ class _TableScreenState extends State<TableScreen> {
                     color: myTurn && !over ? nmAccent(context).color : Colors.white70,
                   ),
                 ),
-                if (!over && g.turnMs > 0 && myTurn) ...[
+                if (!over && g.turnMs > 0 && myTurn && !_frozen) ...[
                   const SizedBox(height: 4),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 190),

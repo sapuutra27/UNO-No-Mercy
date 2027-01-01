@@ -17,9 +17,11 @@ Klien kirim (JSON):
 Server kirim:
 - joined {code,pid,token}
 - room {code,host,started,members[{pid,name,online}]}
-- state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,roulette,winner,round,gain,matchWinner,unoPid,turnMs,turnLeft,turnSeq},events[]}
+- state {state:{players[{pid,count,out,score}],hand,playable,top,color,turn,dir,pending,drawCount,drewThisTurn,roulette,winner,round,gain,matchWinner,unoPid,turnMs,turnLeft,turnSeq,pauseLeft,reveal,revealTo},events[]}
 - emote {pid,e} (dikirim ke semua anggota room, termasuk pengirim)
 - error {msg}
+
+Jeda roulette: setelah roulette diselesaikan, pauseLeft berisi sisa jeda animasi dalam ms. Selama itu play, draw, dan pass ditolak dengan error paused, dan timer giliran berikutnya baru berjalan setelah jeda habis.
 
 Event baru: uno {pid}, uno_catch {pid,by,n}, win {pid,gain}, timeout {pid}.
 

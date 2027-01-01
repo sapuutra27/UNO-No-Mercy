@@ -269,6 +269,7 @@ class HostServer {
       'turnMs': v.turnMs,
       'turnLeft': v.turnLeft,
       'turnSeq': v.turnSeq,
+      'pauseLeft': v.pauseLeft,
       'reveal': v.reveal.map(_cardJson).toList(),
       'revealTo': v.revealTo,
     };

@@ -63,6 +63,7 @@ class GameView {
   final int turnMs;
   final int turnLeft;
   final int turnSeq;
+  final int pauseLeft;
   final List<UnoCard> reveal;
   final String? revealTo;
 
@@ -86,6 +87,7 @@ class GameView {
     this.turnMs = 0,
     this.turnLeft = 0,
     this.turnSeq = 0,
+    this.pauseLeft = 0,
     this.reveal = const <UnoCard>[],
     this.revealTo,
   });
@@ -114,6 +116,7 @@ class GameView {
         turnMs: (j['turnMs'] as num?)?.toInt() ?? 0,
         turnLeft: (j['turnLeft'] as num?)?.toInt() ?? 0,
         turnSeq: (j['turnSeq'] as num?)?.toInt() ?? 0,
+        pauseLeft: (j['pauseLeft'] as num?)?.toInt() ?? 0,
         reveal: ((j['reveal'] as List?) ?? const <dynamic>[])
             .map((e) => UnoCard.fromJson(e as Map<String, dynamic>))
             .toList(),

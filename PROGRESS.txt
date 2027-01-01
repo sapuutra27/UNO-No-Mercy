@@ -19,7 +19,7 @@ STATUS
 [x] 3. Emote tampil di dalam bulatan profil, supaya emote pemain atas tidak ketutupan
 [x] 4. Sisa 1 kartu: tombol UNO pindah ke tengah, agak besar, kartu di belakang digelapkan sedikit
 [x] 5. Tombol Tangkap UNO muncul di tengah untuk semua pemain, kartu digelapkan
-[ ] 6. Jeda permainan (bot, timer, input) selama animasi tarik roulette sampai warna didapat
+[x] 6. Jeda permainan (bot, timer, input) selama animasi tarik roulette sampai warna didapat
 [ ] 7. Ikon arah putaran dibuat besar, berputar di belakang tumpukan tarik dan buang
 [ ] 8. Kartu lawan/bot hanya tampil separuh di tepi layar; jika banyak, slot kedua digeser ke paling atas agar terlihat banyak
 [x] 10. Ubah versi ke 1.0.0 (app/pubspec.yaml sekarang 0.1.0+1, cek juga layar credits/menu)
@@ -43,3 +43,10 @@ CATATAN TAHAP 10
 
 CATATAN TAHAP 4 DAN 5
 - Tombol UNO dan Tangkap UNO berada di tengah area kartu tangan (bawah), bukan di tengah layar. Hanya area kartu tangan yang digelapkan.
+
+CATATAN TAHAP 6
+- Jeda diatur mesin game (engine.dart dan src/game.js): bot, timer, dan input menunggu animasi selesai. Lama jeda mengikuti jumlah kartu yang ditarik.
+- Diperbaiki sekalian: table.dart belum punya pemilih warna roulette (tahap 1), dan animasi tarik tidak terpicu karena menunggu kartu buangan berganti.
+- src/game.js sekarang mengirim reveal dan revealTo seperti host di HP.
+- Korban yang gugur (Mercy) saat roulette tidak punya animasi, jadi tidak ada jeda.
+- Semua pemain harus memakai APK versi yang sama.

@@ -48,6 +48,8 @@ String errorText(String code) {
       return tr('Choose a color first.', 'Pilih warna dulu.');
     case 'pick_color':
       return tr('Choose the roulette color first.', 'Pilih warna roulette dulu.');
+    case 'paused':
+      return tr('Wait for the roulette draw to finish.', 'Tunggu tarikan roulette selesai.');
     case 'no_roulette':
       return tr('There is no roulette to resolve.', 'Tidak ada roulette yang menunggu.');
     case 'target_required':

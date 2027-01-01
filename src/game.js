@@ -93,7 +93,22 @@ function restartTurn(s) {
 
 function turnLeft(s) {
   if (s.winner !== null) return 0;
-  return Math.max(0, s.turnDeadline - Date.now());
+  return Math.min(TURN_LIMIT_MS, Math.max(0, s.turnDeadline - Date.now()));
+}
+
+function pauseLeft(s) {
+  if (s.winner !== null) return 0;
+  return Math.max(0, s.pauseUntil - Date.now());
+}
+
+function revealTotalMs(n) {
+  const show = n <= 4 ? 640 : n <= 8 ? 440 : 260;
+  return 700 + n * (2 * 460 + show + 160) + 250;
+}
+
+function pause(s, ms) {
+  s.pauseUntil = Date.now() + ms;
+  s.turnDeadline = s.pauseUntil + TURN_LIMIT_MS;
 }
 
 function advance(s, steps) {
@@ -180,6 +195,9 @@ function createGame(playerIds, rng = Math.random, opts = {}) {
     winner: null,
     turnSeq: 0,
     turnDeadline: 0,
+    pauseUntil: 0,
+    reveal: [],
+    revealTo: null,
     events: []
   };
   for (let i = 0; i < HAND_SIZE; i++) {
@@ -218,6 +236,7 @@ function play(s, pid, cardId, opts = {}) {
   if (s.winner !== null) return { error: 'game_over' };
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
+  if (pauseLeft(s) > 0) return { error: 'paused' };
   if (s.roulette) return { error: 'pick_color' };
   const pos = me.hand.findIndex((c) => c.id === cardId);
   if (pos < 0) return { error: 'no_such_card' };
@@ -233,6 +252,8 @@ function play(s, pid, cardId, opts = {}) {
   }
 
   s.unoRisk = null;
+  s.reveal = [];
+  s.revealTo = null;
   me.hand.splice(pos, 1);
   s.discard.push(card);
   if (needsColor) s.color = opts.color;
@@ -308,19 +329,24 @@ function spin(s, pid, color) {
   s.unoRisk = null;
   s.roulette = false;
   s.color = color;
-  let n = 0;
+  const shown = [];
   let guard = 0;
   while (guard++ < 500) {
     ensureDraw(s);
     if (s.draw.length === 0) break;
     const c = s.draw.pop();
     me.hand.push(c);
-    n++;
+    shown.push(c);
     if (c.color === color) break;
   }
-  s.events.push({ t: 'roulette', pid, n });
+  s.reveal = shown;
+  s.revealTo = me.id;
+  s.events.push({ t: 'roulette', pid, n: shown.length });
   checkMercy(s);
-  if (s.winner === null && !me.out) advance(s, 1);
+  if (s.winner === null && !me.out) {
+    advance(s, 1);
+    pause(s, revealTotalMs(shown.length));
+  }
   return { ok: true };
 }
 
@@ -328,6 +354,7 @@ function draw(s, pid) {
   if (s.winner !== null) return { error: 'game_over' };
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
+  if (pauseLeft(s) > 0) return { error: 'paused' };
   if (s.roulette) return { error: 'pick_color' };
   if (s.drewThisTurn) return { error: 'already_drew' };
 
@@ -373,6 +400,7 @@ function draw(s, pid) {
 
 function timeout(s) {
   if (s.winner !== null) return { error: 'game_over' };
+  s.pauseUntil = 0;
   const pid = s.players[s.turn].id;
   s.events.push({ t: 'timeout', pid });
   if (s.roulette) return spin(s, pid, COLORS[Math.floor(s.rng() * COLORS.length)]);
@@ -389,6 +417,7 @@ function pass(s, pid) {
   if (s.winner !== null) return { error: 'game_over' };
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
+  if (pauseLeft(s) > 0) return { error: 'paused' };
   if (!s.drewThisTurn) return { error: 'draw_first' };
   if (s.drawnId !== null) {
     const c = me.hand.find((x) => x.id === s.drawnId);
@@ -443,6 +472,9 @@ function viewFor(s, pid) {
     unoPid: s.winner === null ? s.unoRisk : null,
     turnMs: s.winner === null ? TURN_LIMIT_MS : 0,
     turnLeft: turnLeft(s),
+    pauseLeft: pauseLeft(s),
+    reveal: s.reveal.slice(),
+    revealTo: s.revealTo,
     turnSeq: s.turnSeq
   };
 }
@@ -454,6 +486,7 @@ module.exports = {
   MERCY_BONUS,
   TURN_LIMIT_MS,
   turnLeft,
+  pauseLeft,
   timeout,
   cardPoints,
   buildDeck,

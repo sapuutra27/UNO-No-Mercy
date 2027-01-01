@@ -15,8 +15,12 @@ const int revealLeadMs = 700;
 
 int revealShowMs(int n) => n <= 4 ? 640 : (n <= 8 ? 440 : 260);
 
+const int revealSlackMs = 250;
+
 int revealTotalMs(int n) =>
-    revealLeadMs + n * (2 * revealFlyMs + revealShowMs(n) + revealGapMs);
+    revealLeadMs +
+    n * (2 * (revealFlyMs + 30) + revealShowMs(n) + revealGapMs) +
+    revealSlackMs;
 
 int cardPoints(UnoCard c) {
   if (c.type == 'num') return c.value;
@@ -77,6 +81,7 @@ class UnoEngine {
   String? revealTo;
   int turnSeq = 0;
   DateTime _deadline = DateTime.now();
+  DateTime _pauseUntil = DateTime.now();
   final int round;
   final Map<String, int> scores;
   final List<Map<String, dynamic>> events = [];
@@ -113,7 +118,19 @@ class UnoEngine {
   int get turnLeftMs {
     if (winner != null) return 0;
     final d = _deadline.difference(DateTime.now()).inMilliseconds;
+    if (d < 0) return 0;
+    return d > turnLimitMs ? turnLimitMs : d;
+  }
+
+  int get pauseLeftMs {
+    if (winner != null) return 0;
+    final d = _pauseUntil.difference(DateTime.now()).inMilliseconds;
     return d < 0 ? 0 : d;
+  }
+
+  void _pause(int ms) {
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: ms));
+    _deadline = _pauseUntil.add(const Duration(milliseconds: turnLimitMs));
   }
 
   static List<UnoCard> buildDeck() {
@@ -280,6 +297,7 @@ class UnoEngine {
     if (winner != null) return 'game_over';
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
+    if (pauseLeftMs > 0) return 'paused';
     if (roulette) return 'pick_color';
     final pos = me.hand.indexWhere((c) => c.id == cardId);
     if (pos < 0) return 'no_such_card';
@@ -398,7 +416,10 @@ class UnoEngine {
     revealTo = me.id;
     events.add({'t': 'roulette', 'pid': pid, 'n': shown.length});
     _checkMercy();
-    if (winner == null && !me.out) _advance(1);
+    if (winner == null && !me.out) {
+      _advance(1);
+      _pause(revealTotalMs(shown.length));
+    }
     return null;
   }
 
@@ -406,6 +427,7 @@ class UnoEngine {
     if (winner != null) return 'game_over';
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
+    if (pauseLeftMs > 0) return 'paused';
     if (roulette) return 'pick_color';
     if (drewThisTurn) return 'already_drew';
 
@@ -452,6 +474,7 @@ class UnoEngine {
 
   String? timeout() {
     if (winner != null) return 'game_over';
+    _pauseUntil = DateTime.now();
     final id = players[turn].id;
     events.add({'t': 'timeout', 'pid': id});
     if (roulette) return spin(id, unoColors[rng.nextInt(unoColors.length)]);
@@ -470,6 +493,7 @@ class UnoEngine {
     if (winner != null) return 'game_over';
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
+    if (pauseLeftMs > 0) return 'paused';
     if (!drewThisTurn) return 'draw_first';
     final d = drawnId;
     if (d != null) {
@@ -544,6 +568,7 @@ class UnoEngine {
       turnMs: winner == null ? turnLimitMs : 0,
       turnLeft: turnLeftMs,
       turnSeq: turnSeq,
+      pauseLeft: pauseLeftMs,
       reveal: List<UnoCard>.of(revealCards),
       revealTo: revealTo,
     );

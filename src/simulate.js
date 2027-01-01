@@ -39,6 +39,7 @@ function runGame(seed, count) {
     }
     if (s.roulette) {
       r = g.spin(s, pid, g.COLORS[Math.floor(rng() * 4)]);
+      s.pauseUntil = 0;
     } else if (v.drewThisTurn && v.playable.length === 0) {
       r = g.pass(s, pid);
     } else if (v.playable.length > 0 && (v.drewThisTurn || rng() < 0.9)) {
@@ -125,6 +126,13 @@ function testRoulette() {
   const hand = s.players[1].hand;
   if (hand.length <= handBefore || hand[hand.length - 1].color !== 'G') throw new Error('harus tarik sampai warna pilihan');
   if (s.roulette || s.color !== 'G' || s.players[s.turn].id !== 'c') throw new Error('giliran setelah roulette salah');
+  if (g.pauseLeft(s) <= 0) throw new Error('harus jeda setelah roulette');
+  if (g.draw(s, 'c').error !== 'paused') throw new Error('input harus ditolak saat jeda');
+  const view = g.viewFor(s, 'c');
+  if (view.turnLeft !== g.TURN_LIMIT_MS) throw new Error('timer harus penuh selama jeda');
+  if (view.reveal.length !== hand.length - handBefore || view.revealTo !== 'b') throw new Error('reveal salah');
+  s.pauseUntil = Date.now() - 1;
+  if (g.draw(s, 'c').error) throw new Error('input harus diterima setelah jeda');
   console.log('tes roulette: ok');
 }
 testRoulette();
