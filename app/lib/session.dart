@@ -21,6 +21,7 @@ abstract class GameSession extends ChangeNotifier {
   String? avatarOf(String id) => null;
   void play(UnoCard card, {String? color, String? target});
   void draw();
+  void chooseRoulette(String color);
   void pass();
   void callUno();
   void catchUno();

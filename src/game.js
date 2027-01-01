@@ -129,6 +129,7 @@ function checkMercy(s) {
   const alive = activePlayers(s);
   if (alive.length === 1 && s.winner === null) win(s, alive[0].id);
   if (s.players[s.turn].out && s.winner === null) {
+    s.roulette = false;
     s.turn = nextIndex(s, s.turn, 1);
     s.drewThisTurn = false;
     s.drawnId = null;
@@ -137,6 +138,7 @@ function checkMercy(s) {
 }
 
 function canPlay(s, card) {
+  if (s.roulette) return false;
   if (s.pending > 0) {
     const v = DRAW_VALUE[card.type];
     return v !== undefined && v >= s.pendingMin;
@@ -174,6 +176,7 @@ function createGame(playerIds, rng = Math.random, opts = {}) {
     pending: 0,
     pendingMin: 0,
     drewThisTurn: false,
+    roulette: false,
     winner: null,
     turnSeq: 0,
     turnDeadline: 0,
@@ -215,12 +218,14 @@ function play(s, pid, cardId, opts = {}) {
   if (s.winner !== null) return { error: 'game_over' };
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
+  if (s.roulette) return { error: 'pick_color' };
   const pos = me.hand.findIndex((c) => c.id === cardId);
   if (pos < 0) return { error: 'no_such_card' };
   const card = me.hand[pos];
   if (!canPlay(s, card)) return { error: 'illegal_card' };
   if (s.drewThisTurn && s.drawnId !== null && card.id !== s.drawnId) return { error: 'must_play_drawn' };
-  if (card.color === 'W' && !COLORS.includes(opts.color)) return { error: 'color_required' };
+  const needsColor = card.color === 'W' && card.type !== 'roulette';
+  if (needsColor && !COLORS.includes(opts.color)) return { error: 'color_required' };
   let target = null;
   if (card.type === 'num' && card.value === 7) {
     target = s.players.find((p) => p.id === opts.target && !p.out && p.id !== pid);
@@ -230,7 +235,8 @@ function play(s, pid, cardId, opts = {}) {
   s.unoRisk = null;
   me.hand.splice(pos, 1);
   s.discard.push(card);
-  s.color = card.color === 'W' ? opts.color : card.color;
+  if (needsColor) s.color = opts.color;
+  else if (card.color !== 'W') s.color = card.color;
   s.events.push({ t: 'play', pid, card: card.id });
 
   const alive = activePlayers(s).length;
@@ -275,19 +281,9 @@ function play(s, pid, cardId, opts = {}) {
       me.hand = keep;
       break;
     }
-    case 'roulette': {
-      const victim = s.players[nextIndex(s, s.turn, 1)];
-      let guard = 0;
-      while (guard++ < 500) {
-        ensureDraw(s);
-        if (s.draw.length === 0) break;
-        const c = s.draw.pop();
-        victim.hand.push(c);
-        if (c.color === s.color) break;
-      }
-      steps = 2;
+    case 'roulette':
+      s.roulette = true;
       break;
-    }
   }
 
   if (me.hand.length === 0 && !me.out) {
@@ -302,10 +298,37 @@ function play(s, pid, cardId, opts = {}) {
   return { ok: true };
 }
 
+function spin(s, pid, color) {
+  if (s.winner !== null) return { error: 'game_over' };
+  const me = s.players[s.turn];
+  if (me.id !== pid) return { error: 'not_your_turn' };
+  if (!s.roulette) return { error: 'no_roulette' };
+  if (!COLORS.includes(color)) return { error: 'color_required' };
+
+  s.unoRisk = null;
+  s.roulette = false;
+  s.color = color;
+  let n = 0;
+  let guard = 0;
+  while (guard++ < 500) {
+    ensureDraw(s);
+    if (s.draw.length === 0) break;
+    const c = s.draw.pop();
+    me.hand.push(c);
+    n++;
+    if (c.color === color) break;
+  }
+  s.events.push({ t: 'roulette', pid, n });
+  checkMercy(s);
+  if (s.winner === null && !me.out) advance(s, 1);
+  return { ok: true };
+}
+
 function draw(s, pid) {
   if (s.winner !== null) return { error: 'game_over' };
   const me = s.players[s.turn];
   if (me.id !== pid) return { error: 'not_your_turn' };
+  if (s.roulette) return { error: 'pick_color' };
   if (s.drewThisTurn) return { error: 'already_drew' };
 
   s.unoRisk = null;
@@ -318,7 +341,7 @@ function draw(s, pid) {
     s.pendingMin = 0;
     checkMercy(s);
     if (s.winner !== null) return { ok: true };
-    advance(s, 1);
+    if (!me.out) advance(s, 1);
     return { ok: true };
   }
 
@@ -338,7 +361,8 @@ function draw(s, pid) {
   s.events.push({ t: 'draw', pid });
   checkMercy(s);
   if (s.winner !== null) return { ok: true };
-  if (me.out || !found) {
+  if (me.out) return { ok: true };
+  if (!found) {
     advance(s, 1);
     return { ok: true };
   }
@@ -351,6 +375,7 @@ function timeout(s) {
   if (s.winner !== null) return { error: 'game_over' };
   const pid = s.players[s.turn].id;
   s.events.push({ t: 'timeout', pid });
+  if (s.roulette) return spin(s, pid, COLORS[Math.floor(s.rng() * COLORS.length)]);
   if (!s.drewThisTurn) {
     const r = draw(s, pid);
     if (r.error) return r;
@@ -410,6 +435,7 @@ function viewFor(s, pid) {
     pending: s.pending,
     drawCount: s.draw.length,
     drewThisTurn: s.drewThisTurn,
+    roulette: s.roulette && s.winner === null,
     winner: s.winner,
     round: s.round,
     gain: s.roundGain,
@@ -435,6 +461,7 @@ module.exports = {
   canPlay,
   play,
   draw,
+  spin,
   pass,
   callUno,
   catchUno,

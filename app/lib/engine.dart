@@ -67,6 +67,7 @@ class UnoEngine {
   int pending = 0;
   int pendingMin = 0;
   bool drewThisTurn = false;
+  bool roulette = false;
   String? winner;
   String? matchWinner;
   String? unoRisk;
@@ -230,6 +231,7 @@ class UnoEngine {
       _win(alive.first.id);
     }
     if (players[turn].out && winner == null) {
+      roulette = false;
       turn = _nextIndex(turn, 1);
       drewThisTurn = false;
       drawnId = null;
@@ -238,6 +240,7 @@ class UnoEngine {
   }
 
   bool canPlay(UnoCard card) {
+    if (roulette) return false;
     if (pending > 0) {
       final v = drawValue[card.type];
       return v != null && v >= pendingMin;
@@ -277,6 +280,7 @@ class UnoEngine {
     if (winner != null) return 'game_over';
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
+    if (roulette) return 'pick_color';
     final pos = me.hand.indexWhere((c) => c.id == cardId);
     if (pos < 0) return 'no_such_card';
     final card = me.hand[pos];
@@ -284,7 +288,8 @@ class UnoEngine {
     if (drewThisTurn && drawnId != null && card.id != drawnId) {
       return 'must_play_drawn';
     }
-    if (card.color == 'W' && !unoColors.contains(chosen)) return 'color_required';
+    final needsColor = card.color == 'W' && card.type != 'roulette';
+    if (needsColor && !unoColors.contains(chosen)) return 'color_required';
     EnginePlayer? tgt;
     if (card.isSeven) {
       for (final p in players) {
@@ -301,7 +306,11 @@ class UnoEngine {
     revealTo = null;
     me.hand.removeAt(pos);
     discard.add(card);
-    color = card.color == 'W' ? chosen! : card.color;
+    if (needsColor) {
+      color = chosen!;
+    } else if (card.color != 'W') {
+      color = card.color;
+    }
     events.add({'t': 'play', 'pid': pid, 'card': card.id});
 
     final alive = active.length;
@@ -349,26 +358,7 @@ class UnoEngine {
         me.hand = keep;
         break;
       case 'roulette':
-        final victim = players[_nextIndex(turn, 1)];
-        final shown = <UnoCard>[];
-        var guard = 0;
-        while (guard++ < 500) {
-          _ensureDraw();
-          if (drawPile.isEmpty) break;
-          final c = drawPile.removeLast();
-          victim.hand.add(c);
-          shown.add(c);
-          if (c.color == color) break;
-        }
-        revealCards = shown;
-        revealTo = victim.id;
-        events.add({
-          't': 'roulette',
-          'pid': pid,
-          'victim': victim.id,
-          'n': shown.length,
-        });
-        steps = 2;
+        roulette = true;
         break;
     }
 
@@ -384,10 +374,39 @@ class UnoEngine {
     return null;
   }
 
+  String? spin(String pid, String? chosen) {
+    if (winner != null) return 'game_over';
+    final me = players[turn];
+    if (me.id != pid) return 'not_your_turn';
+    if (!roulette) return 'no_roulette';
+    if (!unoColors.contains(chosen)) return 'color_required';
+
+    unoRisk = null;
+    roulette = false;
+    color = chosen!;
+    final shown = <UnoCard>[];
+    var guard = 0;
+    while (guard++ < 500) {
+      _ensureDraw();
+      if (drawPile.isEmpty) break;
+      final c = drawPile.removeLast();
+      me.hand.add(c);
+      shown.add(c);
+      if (c.color == color) break;
+    }
+    revealCards = shown;
+    revealTo = me.id;
+    events.add({'t': 'roulette', 'pid': pid, 'n': shown.length});
+    _checkMercy();
+    if (winner == null && !me.out) _advance(1);
+    return null;
+  }
+
   String? draw(String pid) {
     if (winner != null) return 'game_over';
     final me = players[turn];
     if (me.id != pid) return 'not_your_turn';
+    if (roulette) return 'pick_color';
     if (drewThisTurn) return 'already_drew';
 
     unoRisk = null;
@@ -401,7 +420,7 @@ class UnoEngine {
       pendingMin = 0;
       _checkMercy();
       if (winner != null) return null;
-      _advance(1);
+      if (!me.out) _advance(1);
       return null;
     }
 
@@ -421,7 +440,8 @@ class UnoEngine {
     events.add({'t': 'draw', 'pid': pid});
     _checkMercy();
     if (winner != null) return null;
-    if (me.out || !found) {
+    if (me.out) return null;
+    if (!found) {
       _advance(1);
       return null;
     }
@@ -434,6 +454,7 @@ class UnoEngine {
     if (winner != null) return 'game_over';
     final id = players[turn].id;
     events.add({'t': 'timeout', 'pid': id});
+    if (roulette) return spin(id, unoColors[rng.nextInt(unoColors.length)]);
     if (!drewThisTurn) {
       final err = draw(id);
       if (err != null) return err;
@@ -514,6 +535,7 @@ class UnoEngine {
       pending: pending,
       drawCount: drawPile.length,
       drewThisTurn: drewThisTurn,
+      roulette: roulette && winner == null,
       winner: winner,
       round: round,
       gain: roundGain,

@@ -95,6 +95,10 @@ class LocalGame extends GameSession {
   void draw() => _humanAction((e) => e.draw(humanId));
 
   @override
+  void chooseRoulette(String color) =>
+      _humanAction((e) => e.spin(humanId, color));
+
+  @override
   void pass() => _humanAction((e) => e.pass(humanId));
 
   @override
@@ -201,6 +205,9 @@ class LocalGame extends GameSession {
     switch (a.kind) {
       case 'play':
         err = e.play(cur, a.card!.id, chosen: a.color, target: a.target);
+        break;
+      case 'roulette':
+        err = e.spin(cur, a.color);
         break;
       case 'pass':
         err = e.pass(cur);

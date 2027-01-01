@@ -54,6 +54,7 @@ class GameView {
   final int pending;
   final int drawCount;
   final bool drewThisTurn;
+  final bool roulette;
   final String? winner;
   final int round;
   final int gain;
@@ -76,6 +77,7 @@ class GameView {
     required this.pending,
     required this.drawCount,
     required this.drewThisTurn,
+    this.roulette = false,
     required this.winner,
     this.round = 1,
     this.gain = 0,
@@ -103,6 +105,7 @@ class GameView {
         pending: (j['pending'] as num).toInt(),
         drawCount: (j['drawCount'] as num).toInt(),
         drewThisTurn: j['drewThisTurn'] as bool,
+        roulette: (j['roulette'] as bool?) ?? false,
         winner: j['winner'] as String?,
         round: (j['round'] as num?)?.toInt() ?? 1,
         gain: (j['gain'] as num?)?.toInt() ?? 0,

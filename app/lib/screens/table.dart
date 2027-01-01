@@ -370,6 +370,11 @@ class _TableScreenState extends State<TableScreen> {
     if (mw != null) st.recordMatch(mode, won: mw == me);
   }
 
+  bool _newReveal(GameView p, GameView g) {
+    if (g.reveal.isEmpty || g.revealTo == null) return false;
+    return p.reveal.isEmpty || p.reveal.first.id != g.reveal.first.id;
+  }
+
   void _sound(GameView p, GameView g) {
     final a = Sfx.instance;
     final me = widget.client.pid;
@@ -392,7 +397,7 @@ class _TableScreenState extends State<TableScreen> {
       a.playLanding();
       final cs = Sfx.cardSound(g.top.type, g.top.value);
       if (cs != null) a.playCardSound(cs);
-    } else {
+    } else if (!_newReveal(p, g)) {
       var n = g.hand.length - p.hand.length;
       if (n < 0) n = 0;
       for (final s in g.seats) {
@@ -626,10 +631,7 @@ class _TableScreenState extends State<TableScreen> {
       setState(_resetFx);
       return;
     }
-    if (g.top.id != p.top.id &&
-        g.top.type == 'roulette' &&
-        g.reveal.isNotEmpty &&
-        g.revealTo != null) {
+    if (_newReveal(p, g)) {
       _beginReveal(g);
     }
     if (p.top.id == g.top.id) return;
@@ -991,7 +993,7 @@ class _TableScreenState extends State<TableScreen> {
     Haptics.light();
     String? color;
     String? target;
-    if (card.isWild) {
+    if (card.isWild && card.type != 'roulette') {
       color = await _pickColor();
       if (color == null) return;
     }
@@ -1202,9 +1204,39 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
+  Widget _rouletteColors() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final k in const ['R', 'Y', 'G', 'B'])
+            GestureDetector(
+              onTap: () {
+                Sfx.instance.play('click');
+                Haptics.light();
+                widget.client.chooseRoulette(k);
+              },
+              child: Container(
+                width: 52,
+                height: 52,
+                margin: const EdgeInsets.symmetric(horizontal: 7),
+                decoration: BoxDecoration(
+                  color: colorOf(k),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _centerBlock(
       GameView g, bool myTurn, double csc, double top, double rowH, double w) {
-    final canDraw = myTurn && !g.drewThisTurn && g.winner == null;
+    final canDraw =
+        myTurn && !g.drewThisTurn && !g.roulette && g.winner == null;
     return Positioned(
       left: 0,
       right: 0,
@@ -1243,9 +1275,14 @@ class _TableScreenState extends State<TableScreen> {
             children: [
               _SpinIcon(clockwise: g.dir == 1),
               const SizedBox(width: 6),
-              Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
+              Text(g.roulette
+                  ? tr('Roulette: waiting for a color',
+                      'Roulette: menunggu warna')
+                  : tr('Color: ${colorName(g.color)}',
+                      'Warna: ${colorName(g.color)}')),
             ],
           ),
+          if (g.roulette && myTurn) _rouletteColors(),
           if (g.pending > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -1502,7 +1539,7 @@ class _TableScreenState extends State<TableScreen> {
   Widget _statusRow(GameView g, bool myTurn) {
     final c = widget.client;
     final over = g.winner != null;
-    final canDraw = myTurn && !g.drewThisTurn && !over;
+    final canDraw = myTurn && !g.drewThisTurn && !g.roulette && !over;
     final mustPlay = myTurn && g.drewThisTurn && !over;
     final mine = g.seats.where((s) => s.pid == c.pid).toList();
     final amOut = mine.isNotEmpty && mine.first.out;
@@ -1513,6 +1550,11 @@ class _TableScreenState extends State<TableScreen> {
     String text;
     if (over) {
       text = tr('Game over', 'Permainan selesai');
+    } else if (g.roulette) {
+      text = myTurn
+          ? tr('Roulette! Choose a color', 'Roulette! Pilih warna')
+          : tr('${c.nameOf(g.turn)} is choosing a color',
+              '${c.nameOf(g.turn)} sedang memilih warna');
     } else if (mustPlay) {
       text = tr('Play the card you just drew', 'Mainkan kartu yang baru ditarik');
     } else if (myTurn) {

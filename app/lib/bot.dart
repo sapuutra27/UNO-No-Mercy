@@ -132,6 +132,9 @@ class BotBrain {
   BotProfile get p => botProfiles[level]!;
 
   BotAction decide(GameView v, String me) {
+    if (v.roulette) {
+      return BotAction('roulette', color: _pickColor(v.hand, v.top));
+    }
     final playable = v.hand.where((c) => v.playable.contains(c.id)).toList();
     if (playable.isEmpty) {
       return BotAction(v.drewThisTurn ? 'pass' : 'draw');

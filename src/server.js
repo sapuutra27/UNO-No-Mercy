@@ -232,6 +232,8 @@ function handle(ws, msg) {
   let result;
   if (msg.t === 'play') {
     result = game.play(room.game, member.pid, Number(msg.card), { color: msg.color, target: msg.target });
+  } else if (msg.t === 'roulette') {
+    result = game.spin(room.game, member.pid, msg.color);
   } else if (msg.t === 'draw') {
     result = game.draw(room.game, member.pid);
   } else if (msg.t === 'pass') {

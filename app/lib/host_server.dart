@@ -260,6 +260,7 @@ class HostServer {
       'pending': v.pending,
       'drawCount': v.drawCount,
       'drewThisTurn': v.drewThisTurn,
+      'roulette': v.roulette,
       'winner': v.winner,
       'round': v.round,
       'gain': v.gain,
@@ -483,6 +484,9 @@ class HostServer {
       final color = msg['color'] is String ? msg['color'] as String : null;
       final target = msg['target'] is String ? msg['target'] as String : null;
       err = g.play(member.pid, card, chosen: color, target: target);
+    } else if (t == 'roulette') {
+      final color = msg['color'] is String ? msg['color'] as String : null;
+      err = g.spin(member.pid, color);
     } else if (t == 'draw') {
       err = g.draw(member.pid);
     } else if (t == 'pass') {

@@ -37,7 +37,9 @@ function runGame(seed, count) {
       const ru = g.callUno(s, pid);
       if (ru.error) throw new Error('seed ' + seed + ' uno error ' + ru.error);
     }
-    if (v.drewThisTurn && v.playable.length === 0) {
+    if (s.roulette) {
+      r = g.spin(s, pid, g.COLORS[Math.floor(rng() * 4)]);
+    } else if (v.drewThisTurn && v.playable.length === 0) {
       r = g.pass(s, pid);
     } else if (v.playable.length > 0 && (v.drewThisTurn || rng() < 0.9)) {
       const pickId = v.playable[Math.floor(rng() * v.playable.length)];
@@ -107,6 +109,25 @@ function testTimeout() {
   console.log('tes timeout: ok');
 }
 testTimeout();
+
+function testRoulette() {
+  const s = g.createGame(['a', 'b', 'c'], seeded(3));
+  const card = { id: 9999, color: 'W', type: 'roulette', value: -1 };
+  s.players[0].hand.push(card);
+  const before = s.color;
+  const r = g.play(s, 'a', card.id);
+  if (r.error) throw new Error('roulette tanpa warna ditolak: ' + r.error);
+  if (!s.roulette || s.players[s.turn].id !== 'b' || s.color !== before) throw new Error('roulette harus menunggu korban');
+  if (g.draw(s, 'b').error !== 'pick_color') throw new Error('korban tidak boleh tarik biasa');
+  const handBefore = s.players[1].hand.length;
+  const res = g.spin(s, 'b', 'G');
+  if (res.error) throw new Error('spin error ' + res.error);
+  const hand = s.players[1].hand;
+  if (hand.length <= handBefore || hand[hand.length - 1].color !== 'G') throw new Error('harus tarik sampai warna pilihan');
+  if (s.roulette || s.color !== 'G' || s.players[s.turn].id !== 'c') throw new Error('giliran setelah roulette salah');
+  console.log('tes roulette: ok');
+}
+testRoulette();
 
 console.log('deck:', g.buildDeck().length, 'kartu');
 console.log('selesai:', finished, '/', games, ' macet:', stuck, ' langkah terpanjang:', maxSteps);

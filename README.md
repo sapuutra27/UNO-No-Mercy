@@ -46,6 +46,7 @@
 | **Help** | In-app rulebook screen that follows the official UNO Show 'em No Mercy booklet |
 | **Customization** | Card size, accent color, card glow, automatic hand sorting, haptic feedback, and restore defaults |
 | **Statistics** | Own screen in the main menu with win rate, wins, losses, highest score, rounds played and won, and win streaks. Filter by All, Solo or Online. Saved on your phone and can be reset |
+| **Real card artwork** | Card faces drawn closer to the physical deck |
 | **Quick emotes** | In online rooms, open the emote button and pick from 45 emojis (😂😭😎😈😝 as favorites). The emoji pops up above the sender's seat for everyone, with a cooldown to prevent spam |
 | **Haptic feedback** | Phone vibration on buttons, playing a card, your turn, penalties, low timer, UNO, round results and emotes. Can be turned off in Options |
 | **Log file** | Writes errors and app events to a log file to make bug reports easier |
@@ -61,7 +62,6 @@ These features are being built and are not in the current version yet.
 |---|---|
 | **Table themes** | Pick the table background from several options in Options |
 | **In-game chat** | Send text messages to other players during an online match |
-| **Real card artwork** | Card faces drawn closer to the physical deck, replacing the current icon-based cards |
 
 ---
 
@@ -78,7 +78,7 @@ These features are being built and are not in the current version yet.
 | **Discard All** | Discard every card of that color from your hand |
 | **Wild Reverse Draw 4** | Choose a color, reverse direction and add +4 to the stack |
 | **Wild Draw 6 / Draw 10** | Choose a color and add +6 or +10 to the stack |
-| **Wild Color Roulette** | Choose a color. The next player draws until that color appears, then is skipped |
+| **Wild Color Roulette** | The next player chooses a color, draws until that color appears, then is skipped |
 | **0** | Everyone passes their hand in the direction of play |
 | **7** | Swap hands with a player of your choice |
 
@@ -259,7 +259,7 @@ UNO-No-Mercy
 - [x] Haptic feedback
 - [ ] Table themes
 - [ ] In-game chat
-- [ ] Real card artwork
+- [x] Real card artwork
 
 ---
 

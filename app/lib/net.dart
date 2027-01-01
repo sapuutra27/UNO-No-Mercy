@@ -46,6 +46,10 @@ String errorText(String code) {
       return tr('Card not found.', 'Kartu tidak ditemukan.');
     case 'color_required':
       return tr('Choose a color first.', 'Pilih warna dulu.');
+    case 'pick_color':
+      return tr('Choose the roulette color first.', 'Pilih warna roulette dulu.');
+    case 'no_roulette':
+      return tr('There is no roulette to resolve.', 'Tidak ada roulette yang menunggu.');
     case 'target_required':
       return tr('Choose a target player first.', 'Pilih pemain tujuan dulu.');
     case 'already_in_room':
@@ -329,6 +333,10 @@ class GameClient extends GameSession {
 
   @override
   void draw() => _send({'t': 'draw'});
+
+  @override
+  void chooseRoulette(String color) =>
+      _send({'t': 'roulette', 'color': color});
 
   @override
   void pass() => _send({'t': 'pass'});
