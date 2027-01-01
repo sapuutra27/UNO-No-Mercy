@@ -20,7 +20,7 @@ STATUS
 [x] 4. Sisa 1 kartu: tombol UNO pindah ke tengah, agak besar, kartu di belakang digelapkan sedikit
 [x] 5. Tombol Tangkap UNO muncul di tengah untuk semua pemain, kartu digelapkan
 [x] 6. Jeda permainan (bot, timer, input) selama animasi tarik roulette sampai warna didapat
-[ ] 7. Ikon arah putaran dibuat besar, berputar di belakang tumpukan tarik dan buang
+[x] 7. Ikon arah putaran dibuat besar, berputar di belakang tumpukan tarik dan buang
 [ ] 8. Kartu lawan/bot hanya tampil separuh di tepi layar; jika banyak, slot kedua digeser ke paling atas agar terlihat banyak
 [x] 10. Ubah versi ke 1.0.0 (app/pubspec.yaml sekarang 0.1.0+1, cek juga layar credits/menu)
 [ ] 11. HP 32-bit: desain kartu tidak ter-load dan patah-patah. Optimasi untuk HP spek rendah
@@ -50,3 +50,6 @@ CATATAN TAHAP 6
 - src/game.js sekarang mengirim reveal dan revealTo seperti host di HP.
 - Korban yang gugur (Mercy) saat roulette tidak punya animasi, jadi tidak ada jeda.
 - Semua pemain harus memakai APK versi yang sama.
+
+CATATAN TAHAP 7
+- Ikon kecil di samping teks warna diganti dua panah lonjong besar di belakang tumpukan tarik dan buang, warnanya mengikuti warna aktif.

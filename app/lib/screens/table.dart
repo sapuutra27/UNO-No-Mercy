@@ -181,20 +181,21 @@ class _TurnBarState extends State<_TurnBar>
   }
 }
 
-class _SpinIcon extends StatefulWidget {
+class _DirectionRing extends StatefulWidget {
   final bool clockwise;
+  final Color color;
 
-  const _SpinIcon({required this.clockwise});
+  const _DirectionRing({required this.clockwise, required this.color});
 
   @override
-  State<_SpinIcon> createState() => _SpinIconState();
+  State<_DirectionRing> createState() => _DirectionRingState();
 }
 
-class _SpinIconState extends State<_SpinIcon>
+class _DirectionRingState extends State<_DirectionRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: const Duration(milliseconds: 4200),
   )..repeat();
 
   @override
@@ -205,17 +206,78 @@ class _SpinIconState extends State<_SpinIcon>
 
   @override
   Widget build(BuildContext context) {
-    final turns = widget.clockwise
-        ? _c
-        : Tween<double>(begin: 1, end: 0).animate(_c);
-    return RotationTransition(
-      turns: turns,
-      child: Icon(
-        widget.clockwise ? Icons.rotate_right : Icons.rotate_left,
-        size: 20,
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _RingPainter(_c, widget.clockwise, widget.color),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }
+}
+
+class _RingPainter extends CustomPainter {
+  static const double _sweep = pi * 0.74;
+  static const int _steps = 28;
+
+  final Animation<double> turn;
+  final bool clockwise;
+  final Color color;
+
+  _RingPainter(this.turn, this.clockwise, this.color) : super(repaint: turn);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = (size.height * 0.07).clamp(7.0, 14.0).toDouble();
+    final head = stroke * 1.7;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final rx = cx - head;
+    final ry = cy - head;
+    if (rx <= 0 || ry <= 0) return;
+    final dir = clockwise ? 1.0 : -1.0;
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    for (var a = 0; a < 2; a++) {
+      final start = dir * turn.value * 2 * pi + a * pi;
+      final path = Path();
+      for (var k = 0; k <= _steps; k++) {
+        final t = start + dir * _sweep * k / _steps;
+        final x = cx + rx * cos(t);
+        final y = cy + ry * sin(t);
+        if (k == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, line);
+      final end = start + dir * _sweep;
+      final tip = Offset(cx + rx * cos(end), cy + ry * sin(end));
+      var tx = -rx * sin(end) * dir;
+      var ty = ry * cos(end) * dir;
+      final len = sqrt(tx * tx + ty * ty);
+      tx /= len;
+      ty /= len;
+      final arrow = Path()
+        ..moveTo(tip.dx + tx * head, tip.dy + ty * head)
+        ..lineTo(tip.dx - ty * head * 0.8, tip.dy + tx * head * 0.8)
+        ..lineTo(tip.dx + ty * head * 0.8, tip.dy - tx * head * 0.8)
+        ..close();
+      canvas.drawPath(arrow, fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.clockwise != clockwise || old.color != color;
 }
 
 class _Measure {
@@ -1284,38 +1346,47 @@ class _TableScreenState extends State<TableScreen> {
         children: [
           SizedBox(
             height: rowH,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
               children: [
-                GestureDetector(
-                  onTap: canDraw ? widget.client.draw : null,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      UnoCardView(
-                          key: _pileKey, faceDown: true, width: 78 * csc),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${g.drawCount}',
-                        style: const TextStyle(color: Colors.white60),
-                      ),
-                    ],
+                Positioned(
+                  left: max(6.0, (w - 290 * csc) / 2),
+                  right: max(6.0, (w - 290 * csc) / 2),
+                  top: -18,
+                  bottom: -18,
+                  child: _DirectionRing(
+                    clockwise: g.dir == 1,
+                    color: colorOf(g.color).withAlpha(0x8C),
                   ),
                 ),
-                SizedBox(width: 24 * csc),
-                _discardStack(g, csc),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: canDraw ? widget.client.draw : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          UnoCardView(
+                              key: _pileKey, faceDown: true, width: 78 * csc),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${g.drawCount}',
+                            style: const TextStyle(color: Colors.white60),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 24 * csc),
+                    _discardStack(g, csc),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(height: 26),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SpinIcon(clockwise: g.dir == 1),
-              const SizedBox(width: 6),
-              Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
-            ],
-          ),
+          Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
           if (g.pending > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
