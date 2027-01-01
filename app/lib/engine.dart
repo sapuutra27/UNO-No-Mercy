@@ -25,7 +25,7 @@ int cardPoints(UnoCard c) {
 }
 
 const Map<String, int> drawValue = {
-  'draw2': 2,
+  'draw2': 3,
   'draw4': 4,
   'wrev4': 4,
   'wdraw6': 6,
