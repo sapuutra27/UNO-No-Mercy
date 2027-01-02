@@ -125,7 +125,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const NmBreak(),
               NmPanel(
                 shadow: kNmGreen,
                 child: Column(
@@ -141,7 +141,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
+              const NmBreak(),
               NmPanel(
                 shadow: kNmYellow,
                 child: Column(

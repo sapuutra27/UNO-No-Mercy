@@ -51,6 +51,12 @@ jobs:
           sed -i 's#android:label="[^"]*"#android:label="UNO No Mercy"#' "$M"
           cat "$M"
 
+      - name: Draw behind the camera cutout
+        run: |
+          for f in android/app/src/main/res/values*/styles.xml; do
+            grep -q 'windowLayoutInDisplayCutoutMode' "$f" || sed -i 's#\(<style [^>]*>\)#\1\n        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>#' "$f"
+          done
+
       - name: Install dependencies
         run: flutter pub get
 

@@ -101,73 +101,35 @@ class OptionsScreen extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+          const NmBreak(),
+          NmPanel(
+            shadow: kNmRed,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 SwitchListTile(
+                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Top card color glow', 'Cahaya warna kartu teratas')),
                   value: settings.glow,
                   onChanged: settings.setGlow,
                 ),
                 SwitchListTile(
+                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Auto-sort cards', 'Urutkan kartu otomatis')),
                   value: settings.autoSort,
                   onChanged: settings.setAutoSort,
                 ),
                 SwitchListTile(
+                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Haptic feedback', 'Getaran (haptic)')),
                   value: settings.haptic,
                   onChanged: settings.setHaptic,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          NmPanel(
-            shadow: kNmBlue,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                NmSection(tr('Sound', 'Suara')),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Background music', 'Musik latar')),
-                  value: settings.musicOn,
-                  onChanged: settings.setMusicOn,
-                ),
-                Row(
-                  children: [
-                    Text(tr('Music volume', 'Volume musik')),
-                    Expanded(
-                      child: Slider(
-                        value: settings.musicVol,
-                        onChanged: settings.musicOn ? settings.setMusicVol : null,
-                        onChangeEnd: (_) => settings.persist(),
-                      ),
-                    ),
-                  ],
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(tr('Sound effects', 'Efek suara')),
-                  value: settings.sfxOn,
-                  onChanged: settings.setSfxOn,
-                ),
-                Row(
-                  children: [
-                    Text(tr('Effects volume', 'Volume efek')),
-                    Expanded(
-                      child: Slider(
-                        value: settings.sfxVol,
-                        onChanged: settings.sfxOn ? settings.setSfxVol : null,
-                        onChangeEnd: (_) {
-                          settings.persist();
-                          Sfx.instance.play('click');
-                        },
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -203,6 +165,57 @@ class OptionsScreen extends StatelessWidget {
                   ],
                   selected: {settings.botSpeed},
                   onSelectionChanged: (s) => settings.setBotSpeed(s.first),
+                ),
+              ],
+            ),
+          ),
+          const NmBreak(),
+          NmPanel(
+            shadow: kNmBlue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                NmSection(tr('Sound', 'Suara')),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Background music', 'Musik latar')),
+                  value: settings.musicOn,
+                  onChanged: settings.setMusicOn,
+                ),
+                Row(
+                  children: [
+                    Text(tr('Music volume', 'Volume musik')),
+                    Expanded(
+                      child: Slider(
+                        value: settings.musicVol,
+                        onChanged: settings.musicOn ? settings.setMusicVol : null,
+                        onChangeEnd: (_) => settings.persist(),
+                      ),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Sound effects', 'Efek suara')),
+                  value: settings.sfxOn,
+                  onChanged: settings.setSfxOn,
+                ),
+                Row(
+                  children: [
+                    Text(tr('Effects volume', 'Volume efek')),
+                    Expanded(
+                      child: Slider(
+                        value: settings.sfxVol,
+                        onChanged: settings.sfxOn ? settings.setSfxVol : null,
+                        onChangeEnd: (_) {
+                          settings.persist();
+                          Sfx.instance.play('click');
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

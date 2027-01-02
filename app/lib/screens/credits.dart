@@ -43,7 +43,7 @@ class CreditsScreen extends StatelessWidget {
         maxWidth: 420,
         children: [
           const Center(child: UnoLogo(width: 200)),
-          const SizedBox(height: 24),
+          const NmBreak(),
           NmPanel(
             shadow: kNmYellow,
             child: Column(

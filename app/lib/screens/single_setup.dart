@@ -92,7 +92,15 @@ class _SingleSetupScreenState extends State<SingleSetupScreen> {
                   tr('You + $_bots bots = ${_bots + 1} players', 'Kamu + $_bots bot = ${_bots + 1} pemain'),
                   style: const TextStyle(fontSize: 12, color: Colors.white60),
                 ),
-                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+          const NmBreak(),
+          NmPanel(
+            shadow: kNmBlue,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 NmSection(tr('Difficulty', 'Tingkat kesulitan')),
                 const SizedBox(height: 2),
                 Wrap(

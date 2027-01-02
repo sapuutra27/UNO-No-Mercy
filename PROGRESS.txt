@@ -38,6 +38,7 @@ CATATAN TAHAP 13
 - Belum dikompilasi dan belum dites di HP.
 [x] 14. Opening latar hitam, menu satu tombol di bawah logo yang bisa digeser
 [x] 15. Buangan 3D rebah, kartu bagi tidak menumpuk tegak di dek, deret lawan dirapikan dan tidak menabrak panah, menu samping memudar
+[x] 16. Layar penuh termasuk area kamera, pemain samping ke tepi, panah melayang, deret kartu banyak digelapkan, menu lain tanpa geser ke bawah
 
 CATATAN TAHAP 1
 - State baru "roulette" di engine.dart dan src/game.js, aksi baru spin / pesan {"t":"roulette","color":"R"}.

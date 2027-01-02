@@ -595,7 +595,6 @@ class _TableScreenState extends State<TableScreen> {
     Sfx.instance.stopLow();
     Sfx.instance.cancelPending();
     Sfx.instance.setInGame(false);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
@@ -1252,7 +1251,7 @@ class _TableScreenState extends State<TableScreen> {
         g.winner == null;
     final crowded = _others(g).length >= 5;
     final pile = st.at(500, crowded ? 262 : 240);
-    final disc = st.at(832, 420);
+    final disc = st.at(846, 440);
     final dw = 122 * k;
     _discApprox = disc;
     _discApproxW = dw;
@@ -1293,7 +1292,7 @@ class _TableScreenState extends State<TableScreen> {
       Positioned(
         left: 0,
         right: 0,
-        top: st.at(0, 548).dy,
+        top: st.at(0, 562).dy,
         child: IgnorePointer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1385,7 +1384,11 @@ class _TableScreenState extends State<TableScreen> {
           to: slot.cardCenter(j, cnt),
           width: slot.cardWidth,
           angle: slot.cardAngle(j, cnt),
-          child: UnoCardView(faceDown: true, width: slot.cardWidth),
+          child: UnoCardView(
+            faceDown: true,
+            width: slot.cardWidth,
+            dimmed: cnt > 9 && j != (slot.frontFirst ? 0 : cnt - 1),
+          ),
         ));
       }
     }
@@ -1398,12 +1401,12 @@ class _TableScreenState extends State<TableScreen> {
     }
 
     final mine = g.seats.where((s) => s.pid == widget.client.pid).toList();
-    final myAt = st.at(210, 690);
+    final myAt = st.at(210, 690) - Offset(st.edge, 0);
     if (mine.isNotEmpty) {
       out.add(_profile(mine.first, n, myAt, k, myTurn, g));
     }
 
-    final logo = st.at(30, 12);
+    final logo = st.at(30, 12) - Offset(st.edge, 0);
     out.add(Positioned(
       left: logo.dx,
       top: logo.dy,
@@ -1474,7 +1477,7 @@ class _TableScreenState extends State<TableScreen> {
     final myEm = _emotes[widget.client.pid];
     if (myEm != null) {
       out.add(Positioned(
-        left: st.at(380, 0).dx,
+        left: st.at(380, 0).dx - st.edge,
         top: st.at(0, 670).dy,
         child: IgnorePointer(child: _emoteBubble(myEm)),
       ));
@@ -1670,7 +1673,7 @@ class _TableScreenState extends State<TableScreen> {
           ),
         );
     return Positioned(
-      right: w - st.at(1650, 0).dx,
+      right: w - st.at(1650, 0).dx - st.edge,
       bottom: h - st.at(0, 925).dy,
       width: 400 * k,
       child: Column(

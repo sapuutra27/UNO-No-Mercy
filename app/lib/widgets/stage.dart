@@ -19,6 +19,8 @@ class Stage {
     return Stage(k, Offset((w - width * k) / 2, (h - height * k) / 2));
   }
 
+  double get edge => max(0.0, origin.dx);
+
   Offset at(double x, double y) => origin + Offset(x * k, y * k);
 }
 
@@ -167,9 +169,9 @@ class _ArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const rx = 250.0;
-    const ry = 170.0;
-    final c = stage.at(836, 420);
+    const rx = 290.0;
+    const ry = 185.0;
+    final c = stage.at(846, 440);
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.scale(clockwise ? stage.k : -stage.k, stage.k);
@@ -186,19 +188,19 @@ class _ArrowPainter extends CustomPainter {
       for (var j = 0; j <= 40; j++) {
         final u = j / 40;
         final a = a0 + (a1 - a0) * u;
-        outer.add(p(a, 1 + 13 * u));
-        inner.add(p(a, -1 - 13 * u));
+        outer.add(p(a, 1 + 8 * u));
+        inner.add(p(a, -1 - 8 * u));
       }
       final shape = [
         ...outer,
-        p(a1, 42),
-        p(a1 + 18, 0),
-        p(a1, -42),
+        p(a1, 32),
+        p(a1 + 14, 0),
+        p(a1, -32),
         ...inner.reversed,
       ];
       canvas.save();
-      canvas.translate(7, 20);
-      _poly(canvas, shape, Paint()..color = _ink, 10);
+      canvas.translate(6, 40);
+      _poly(canvas, shape, Paint()..color = const Color(0x99200404), 0);
       canvas.restore();
       _poly(
         canvas,
@@ -209,7 +211,7 @@ class _ArrowPainter extends CustomPainter {
             const Offset(0, ry),
             const [Color(0xFFFFD480), Color(0xFFF38250)],
           ),
-        10,
+        7,
       );
     }
     canvas.restore();

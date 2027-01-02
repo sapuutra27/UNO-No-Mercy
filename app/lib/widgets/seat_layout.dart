@@ -43,6 +43,8 @@ class SeatSlot {
   double stride(int count) =>
       count <= 1 ? 0 : min(gap, length / (count - 1));
 
+  double _arc(int count) => count > 8 ? arc * 0.3 : arc;
+
   double _span(int count) => stride(count) * max(0, count - 1);
 
   double _u(int index, int count) {
@@ -62,14 +64,14 @@ class SeatSlot {
     final t = i * stride(count) - _span(count) / 2;
     return center +
         along * t +
-        outward * (arc * (u * u - 0.5) * _ratio(count));
+        outward * (_arc(count) * (u * u - 0.5) * _ratio(count));
   }
 
   double cardAngle(int index, int count) {
     final span = _span(count);
     if (count <= 1 || span <= 0) return axis * lean;
     final u = _u(index.clamp(0, count - 1).toInt(), count);
-    final slope = 2 * arc * u * _ratio(count) / (span / 2);
+    final slope = 2 * _arc(count) * u * _ratio(count) / (span / 2);
     final down = Offset(-sin(axis), cos(axis));
     final side = outward.dx * down.dx + outward.dy * down.dy;
     return axis * lean + atan(slope * side);
@@ -85,11 +87,13 @@ class SeatLayout {
     final crowded = n >= 5;
 
     SeatSlot side(bool left) => SeatSlot(
-          center: stage.at(left ? 300 : 1372, crowded ? 488 : 448),
-          profile: stage.at(left ? 34 : 1424, crowded ? 196 : 150),
+          center: stage.at(left ? 300 : 1372, crowded ? 488 : 448) +
+              Offset(left ? -stage.edge : stage.edge, 0),
+          profile: stage.at(left ? 34 : 1424, crowded ? 196 : 150) +
+              Offset(left ? -stage.edge : stage.edge, 0),
           profileUnit: k,
           axis: left ? -sideAxis : sideAxis,
-          length: 220 * k,
+          length: 235 * k,
           gap: 38 * k,
           cardWidth: 98 * k,
           arc: 10 * k,

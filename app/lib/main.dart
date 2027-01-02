@@ -28,6 +28,7 @@ import 'lang.dart';
 Future<void> main() async {
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     await AppLog.init();
     await SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,

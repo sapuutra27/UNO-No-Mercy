@@ -248,6 +248,7 @@ class NmScaffold extends StatelessWidget {
   final VoidCallback? onBack;
   final String? title;
   final bool dim;
+  final bool floatingBack;
 
   const NmScaffold({
     super.key,
@@ -255,16 +256,19 @@ class NmScaffold extends StatelessWidget {
     this.onBack,
     this.title,
     this.dim = false,
+    this.floatingBack = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final back = onBack;
+    final back = floatingBack ? null : onBack;
+    final float = floatingBack ? onBack : null;
     final t = title;
     return Theme(
       data: _nmTheme(Theme.of(context), nmAccent(context)),
       child: Scaffold(
         backgroundColor: kNmInk,
+        resizeToAvoidBottomInset: false,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -288,11 +292,24 @@ class NmScaffold extends StatelessWidget {
                 ],
               ),
             ),
+            if (float != null)
+              Positioned(
+                left: 12,
+                top: 10,
+                child: SafeArea(child: _BackBtn(onTap: float)),
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+class NmBreak extends StatelessWidget {
+  const NmBreak({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class NmScroll extends StatelessWidget {
@@ -303,17 +320,55 @@ class NmScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 16, 28, 24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: Column(
+    final columns = <List<Widget>>[[]];
+    for (final c in children) {
+      if (c is NmBreak) {
+        columns.add([]);
+      } else if (columns.last.isNotEmpty || c is! SizedBox) {
+        columns.last.add(c);
+      }
+    }
+    final width = maxWidth.clamp(280.0, 320.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 22, 12),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < columns.length; i++) ...[
+                if (i > 0) const SizedBox(width: 22),
+                SizedBox(
+                  width: width,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: columns[i],
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class NmShrink extends StatelessWidget {
+  final Widget child;
+
+  const NmShrink({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: SizedBox(width: box.maxWidth, child: child),
       ),
     );
   }

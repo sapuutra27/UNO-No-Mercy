@@ -29,8 +29,7 @@ class LobbyScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(right: 4),
+                  child: NmShrink(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

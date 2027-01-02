@@ -42,7 +42,9 @@ class HelpScreen extends StatelessWidget {
     return Text.rich(TextSpan(children: spans), textAlign: align);
   }
 
-  static Widget _head(String text) {
+  static Widget _head(String text) => _HeadMark(child: _band2(text));
+
+  static Widget _band2(String text) {
     return Container(
       margin: const EdgeInsets.only(top: 16, bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -224,13 +226,11 @@ class HelpScreen extends StatelessWidget {
       title: tr('Help', 'Bantuan'),
       onBack: onBack,
       dim: true,
-      child: NmScroll(
-        maxWidth: 480,
-        children: [
-          NmPanel(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 20, 14),
+        child: NmPanel(
             shadow: kNmBlue,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: _Flow(
               children: [
                 _title(),
                 _head(tr('Contents', 'Isi')),
@@ -380,8 +380,7 @@ class HelpScreen extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
             ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -475,4 +474,66 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GlyphPainter old) => old.kind != kind;
+}
+
+class _HeadMark extends StatelessWidget {
+  final Widget child;
+
+  const _HeadMark({required this.child});
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+class _Flow extends StatelessWidget {
+  static const double _width = 340;
+
+  final List<Widget> children;
+
+  const _Flow({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = <Widget>[];
+    final heads = <Widget>[];
+    for (final c in children) {
+      if (c is _HeadMark) {
+        heads.add(c);
+      } else if (heads.isNotEmpty) {
+        blocks.add(Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [...heads, c],
+        ));
+        heads.clear();
+      } else {
+        blocks.add(c);
+      }
+    }
+    blocks.addAll(heads);
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          height: box.maxHeight,
+          child: Wrap(
+            direction: Axis.vertical,
+            spacing: 10,
+            runSpacing: 26,
+            children: [
+              for (final b in blocks)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(width: _width, child: b),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

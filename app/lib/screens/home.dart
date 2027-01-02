@@ -136,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          const NmBreak(),
           NmPanel(
             shadow: kNmBlue,
             child: Column(

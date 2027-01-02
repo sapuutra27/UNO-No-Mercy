@@ -206,64 +206,55 @@ class PlayModeScreen extends StatelessWidget {
     required this.onBack,
   });
 
+  Widget _small(Widget board) => SizedBox(
+        width: 210,
+        child: FittedBox(child: SizedBox(width: 280, child: board)),
+      );
+
   @override
   Widget build(BuildContext context) {
     return NmScaffold(
       onBack: onBack,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: 640,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Center(child: UnoLogo(width: 250)),
-                  const SizedBox(height: 28),
-                  Row(
-                    children: [
-                        Expanded(
-                          child: NmBoard(
-                            label: 'Single Player',
-                            subtitle: tr('Play against 1 to 6 bots', 'Lawan bot, 1 sampai 6 bot'),
-                            primary: true,
-                            big: true,
-                            onTap: onSingle,
-                            cards: const [
-                              NmMiniCard(
-                                color: 'Y',
-                                type: 'draw2',
-                                width: 46,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 24),
-                        Expanded(
-                          child: NmBoard(
-                            label: 'Multiplayer',
-                            subtitle: tr('Online room (test mode)', 'Room online (mode test)'),
-                            shadow: kNmBlue,
-                            big: true,
-                            onTap: onMulti,
-                            cards: const [
-                              NmMiniCard(
-                                color: 'W',
-                                type: 'wdraw10',
-                                width: 46,
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+      floatingBack: true,
+      child: Column(
+        children: [
+          const Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: UnoLogo(width: 210),
               ),
             ),
           ),
-        ),
+          SizedBox(
+            height: 112,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _small(NmBoard(
+                  label: 'Single Player',
+                  subtitle: tr('1 to 6 bots', '1 sampai 6 bot'),
+                  primary: true,
+                  onTap: onSingle,
+                  cards: const [
+                    NmMiniCard(color: 'Y', type: 'draw2', width: 40),
+                  ],
+                )),
+                const SizedBox(width: 26),
+                _small(NmBoard(
+                  label: 'Multiplayer',
+                  subtitle: tr('Online room', 'Room online'),
+                  shadow: kNmBlue,
+                  onTap: onMulti,
+                  cards: const [
+                    NmMiniCard(color: 'W', type: 'wdraw10', width: 40),
+                  ],
+                )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+        ],
       ),
     );
   }
