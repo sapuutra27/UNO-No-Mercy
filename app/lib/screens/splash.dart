@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/nm_ui.dart';
-
 class SplashScreen extends StatefulWidget {
   final VoidCallback onDone;
 
@@ -67,11 +65,10 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF17181B),
+      backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const NmBackdrop(),
           Center(
             child: AnimatedBuilder(
               animation: _c,
@@ -83,7 +80,7 @@ class _SplashScreenState extends State<SplashScreen>
                 angle: -0.035,
                 child: Image.asset(
                   'assets/images/logo.png',
-                  width: 270,
+                  width: 220,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text(
                     'UNO\nNO MERCY',

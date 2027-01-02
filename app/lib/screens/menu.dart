@@ -29,70 +29,20 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen>
     with SingleTickerProviderStateMixin {
-  static const int _totalMs = 3100;
-  static const int _logoStartMs = 250;
-  static const int _logoEndMs = 1250;
-  static const int _btnFirstMs = 1150;
-  static const int _btnStepMs = 230;
-  static const int _btnDurMs = 780;
-  static const int _footStartMs = 2400;
+  static int _last = 0;
 
-  late final AnimationController _c;
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoOpacity;
-  late final List<Animation<double>> _btn;
-  late final Animation<double> _foot;
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  late final PageController _pages =
+      PageController(initialPage: _last, viewportFraction: 0.3);
+  late final Animation<double> _in =
+      CurvedAnimation(parent: _c, curve: Curves.easeOut);
 
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: _totalMs),
-    );
-    _logoScale = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 3.4, end: 0.9)
-            .chain(CurveTween(curve: Curves.easeInQuad)),
-        weight: 62,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 0.9, end: 1.06)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 20,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.06, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 18,
-      ),
-    ]).animate(CurvedAnimation(
-      parent: _c,
-      curve: Interval(_logoStartMs / _totalMs, _logoEndMs / _totalMs),
-    ));
-    _logoOpacity = CurvedAnimation(
-      parent: _c,
-      curve: Interval(
-        _logoStartMs / _totalMs,
-        (_logoStartMs + 380) / _totalMs,
-        curve: Curves.easeOut,
-      ),
-    );
-    _btn = [
-      for (var i = 0; i < 6; i++)
-        CurvedAnimation(
-          parent: _c,
-          curve: Interval(
-            (_btnFirstMs + i * _btnStepMs) / _totalMs,
-            (_btnFirstMs + i * _btnStepMs + _btnDurMs) / _totalMs,
-            curve: Curves.easeOutBack,
-          ),
-        ),
-    ];
-    _foot = CurvedAnimation(
-      parent: _c,
-      curve: Interval(_footStartMs / _totalMs, 1.0, curve: Curves.easeOut),
-    );
     if (MenuScreen._introPlayed) {
       _c.value = 1;
     } else {
@@ -103,24 +53,46 @@ class _MenuScreenState extends State<MenuScreen>
 
   @override
   void dispose() {
+    _pages.dispose();
     _c.dispose();
     super.dispose();
   }
 
-  Widget _rise(int i, double travel, Widget child) {
-    final anim = _btn[i];
+  double get _position => _pages.hasClients && _pages.position.haveDimensions
+      ? (_pages.page ?? _last.toDouble())
+      : _last.toDouble();
+
+  Widget _item(int i, Widget board) {
     return AnimatedBuilder(
-      animation: anim,
-      child: child,
+      animation: _pages,
+      child: board,
       builder: (context, child) {
-        final t = anim.value;
-        return IgnorePointer(
-          ignoring: t < 0.9,
-          child: Opacity(
-            opacity: t.clamp(0.0, 1.0).toDouble(),
-            child: Transform.translate(
-              offset: Offset(0, (1 - t) * travel),
-              child: child,
+        final away = (_position - i).abs().clamp(0.0, 1.0).toDouble();
+        final side = away > 0.5;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: side
+              ? () => _pages.animateToPage(
+                    i,
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                  )
+              : null,
+          child: Center(
+            child: Opacity(
+              opacity: 1 - 0.6 * away,
+              child: Transform.scale(
+                scale: 1 - 0.18 * away,
+                child: IgnorePointer(
+                  ignoring: side,
+                  child: SizedBox(
+                    width: 190,
+                    child: FittedBox(
+                      child: SizedBox(width: 230, child: child),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -130,165 +102,75 @@ class _MenuScreenState extends State<MenuScreen>
 
   @override
   Widget build(BuildContext context) {
-    final travel = MediaQuery.of(context).size.height;
+    final boards = <Widget>[
+      NmBoard(
+        label: tr('Play Game', 'Main'),
+        primary: true,
+        onTap: widget.onPlay,
+        cards: const [NmMiniCard(color: 'W', type: 'wrev4', width: 40)],
+      ),
+      NmBoard(
+        label: tr('Statistics', 'Statistik'),
+        shadow: kNmGreen,
+        onTap: widget.onStats,
+        cards: const [NmMiniCard(color: 'G', type: 'discardall', width: 40)],
+      ),
+      NmBoard(
+        label: tr('Options', 'Opsi'),
+        shadow: kNmBlue,
+        onTap: widget.onOptions,
+        cards: const [NmMiniCard(color: 'B', type: 'reverse', width: 40)],
+      ),
+      NmBoard(
+        label: tr('Help', 'Bantuan'),
+        shadow: kNmYellow,
+        onTap: widget.onHelp,
+        cards: const [NmMiniCard(color: 'Y', type: 'skipall', width: 40)],
+      ),
+      NmBoard(
+        label: tr('Credits', 'Kredit'),
+        shadow: kNmGreen,
+        onTap: widget.onCredits,
+        cards: const [
+          NmMiniCard(color: 'G', type: 'num', value: 7, width: 40),
+        ],
+      ),
+      NmBoard(
+        label: tr('Exit', 'Keluar'),
+        shadow: kNmRed,
+        onTap: widget.onExit,
+        cards: const [NmMiniCard(color: 'R', type: 'skip', width: 40)],
+      ),
+    ];
     return NmScaffold(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: FadeTransition(
+        opacity: _in,
         child: Column(
           children: [
-            Expanded(
+            const Expanded(
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: SizedBox(
-                    width: 780,
-                    height: 300,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 230,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                            _rise(
-                              0,
-                              travel,
-                              NmBoard(
-                                label: tr('Play Game', 'Main'),
-                                primary: true,
-                                onTap: widget.onPlay,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'W',
-                                    type: 'wrev4',
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _rise(
-                              1,
-                              travel,
-                              NmBoard(
-                                label: tr('Statistics', 'Statistik'),
-                                shadow: kNmGreen,
-                                onTap: widget.onStats,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'G',
-                                    type: 'discardall',
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _rise(
-                              2,
-                              travel,
-                              NmBoard(
-                                label: tr('Options', 'Opsi'),
-                                shadow: kNmBlue,
-                                onTap: widget.onOptions,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'B',
-                                    type: 'reverse',
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: AnimatedBuilder(
-                              animation: _c,
-                              child: const UnoLogo(width: 280),
-                              builder: (context, child) => Opacity(
-                                opacity: _logoOpacity.value
-                                    .clamp(0.0, 1.0)
-                                    .toDouble(),
-                                child: Transform.scale(
-                                    scale: _logoScale.value, child: child),
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 230,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                            _rise(
-                              3,
-                              travel,
-                              NmBoard(
-                                label: tr('Help', 'Bantuan'),
-                                shadow: kNmYellow,
-                                onTap: widget.onHelp,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'Y',
-                                    type: 'skipall',
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _rise(
-                              4,
-                              travel,
-                              NmBoard(
-                                label: tr('Credits', 'Kredit'),
-                                shadow: kNmGreen,
-                                onTap: widget.onCredits,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'G',
-                                    type: 'num',
-                                    value: 7,
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            _rise(
-                              5,
-                              travel,
-                              NmBoard(
-                                label: tr('Exit', 'Keluar'),
-                                shadow: kNmRed,
-                                onTap: widget.onExit,
-                                cards: const [
-                                  NmMiniCard(
-                                    color: 'R',
-                                    type: 'skip',
-                                    width: 40,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: UnoLogo(width: 210),
                 ),
               ),
             ),
-            FadeTransition(
-              opacity: _foot,
+            SizedBox(
+              height: 104,
+              child: PageView(
+                controller: _pages,
+                clipBehavior: Clip.none,
+                onPageChanged: (i) => _last = i,
+                children: [
+                  for (var i = 0; i < boards.length; i++) _item(i, boards[i]),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(
-                tr('Unofficial fan project. UNO is a Mattel trademark.', 'Fan project tidak resmi. UNO adalah merek dagang Mattel.'),
+                tr('Unofficial fan project. UNO is a Mattel trademark.',
+                    'Fan project tidak resmi. UNO adalah merek dagang Mattel.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 10, color: Colors.white70),
               ),

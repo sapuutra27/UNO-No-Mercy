@@ -36,6 +36,7 @@ CATATAN TAHAP 12
 CATATAN TAHAP 13
 - Semua posisi memakai kanvas 1672x941 (widgets/stage.dart), diskalakan mengikuti layar.
 - Belum dikompilasi dan belum dites di HP.
+[x] 14. Opening latar hitam, menu satu tombol di bawah logo yang bisa digeser
 
 CATATAN TAHAP 1
 - State baru "roulette" di engine.dart dan src/game.js, aksi baru spin / pesan {"t":"roulette","color":"R"}.
