@@ -67,3 +67,8 @@ CATATAN PERBAIKAN SETELAH TAHAP 11
 - Angka tumpukan berkurang per kartu saat animasi roulette.
 - Tumpukan habis: kartu buang (kecuali teratas) langsung dikocok jadi tumpukan.
 - Panah arah memakai app/assets/images/direction.png, warna kuning.
+
+CATATAN LANDSCAPE
+- Game dikunci landscape (main.dart). Latar baru di assets/images/background.jpg.
+- Menu: logo di tengah, tombol di kiri dan kanan. Lobi dua kolom. Meja: status di kiri bawah, kartu tangan satu baris.
+- Belum dikompilasi dan belum dites di HP.

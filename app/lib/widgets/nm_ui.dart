@@ -150,48 +150,18 @@ class NmBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final h = dim ? box.maxHeight : box.maxHeight * 0.66;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: kNmInk),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: h,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.asset(
-                    'assets/images/background.jpg',
-                    fit: BoxFit.cover,
-                    alignment: Alignment.topCenter,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                  if (dim)
-                    const ColoredBox(color: Color(0xBF101114))
-                  else ...[
-                    const ColoredBox(color: Color(0x1F000000)),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x00101114), kNmInk],
-                          stops: [0.4, 0.96],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: kNmInk),
+        Image.asset(
+          'assets/images/background.jpg',
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+        ColoredBox(color: dim ? const Color(0xBF101114) : const Color(0x1F000000)),
+      ],
     );
   }
 }

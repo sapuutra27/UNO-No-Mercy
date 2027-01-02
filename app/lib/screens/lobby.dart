@@ -21,13 +21,19 @@ class LobbyScreen extends StatelessWidget {
     return NmScaffold(
       dim: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 14, 28, 18),
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 10),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
+            constraints: const BoxConstraints(maxWidth: 780),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                 Center(child: NmLabel(tr('Room Code', 'Kode Room'))),
                 const SizedBox(height: 12),
                 GestureDetector(
@@ -119,7 +125,15 @@ class LobbyScreen extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 16),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                 NmSection(tr('Players (${r.members.length}/6)', 'Pemain (${r.members.length}/6)')),
                 Expanded(
                   child: NmPanel(
@@ -172,6 +186,9 @@ class LobbyScreen extends StatelessWidget {
                   center: true,
                   shadow: kNmRed,
                   onTap: c.leave,
+                ),
+                    ],
+                  ),
                 ),
               ],
             ),

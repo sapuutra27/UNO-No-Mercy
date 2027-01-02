@@ -29,6 +29,10 @@ Future<void> main() async {
   await runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
     await AppLog.init();
+    await SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     AppLog.i('app', 'UNO No Mercy start');
     FlutterError.onError = (details) {
       AppLog.e('flutter', details.exceptionAsString(), null, details.stack);

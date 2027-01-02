@@ -132,131 +132,169 @@ class _MenuScreenState extends State<MenuScreen>
   Widget build(BuildContext context) {
     final travel = MediaQuery.of(context).size.height;
     return NmScaffold(
-      child: NmScroll(
-        children: [
-          Center(
-            child: AnimatedBuilder(
-              animation: _c,
-              child: const UnoLogo(width: 270),
-              builder: (context, child) => Opacity(
-                opacity: _logoOpacity.value.clamp(0.0, 1.0).toDouble(),
-                child: Transform.scale(scale: _logoScale.value, child: child),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: 780,
+                    height: 300,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 230,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                            _rise(
+                              0,
+                              travel,
+                              NmBoard(
+                                label: tr('Play Game', 'Main'),
+                                primary: true,
+                                onTap: widget.onPlay,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'W',
+                                    type: 'wrev4',
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _rise(
+                              1,
+                              travel,
+                              NmBoard(
+                                label: tr('Statistics', 'Statistik'),
+                                shadow: kNmGreen,
+                                onTap: widget.onStats,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'G',
+                                    type: 'discardall',
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _rise(
+                              2,
+                              travel,
+                              NmBoard(
+                                label: tr('Options', 'Opsi'),
+                                shadow: kNmBlue,
+                                onTap: widget.onOptions,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'B',
+                                    type: 'reverse',
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: AnimatedBuilder(
+                              animation: _c,
+                              child: const UnoLogo(width: 280),
+                              builder: (context, child) => Opacity(
+                                opacity: _logoOpacity.value
+                                    .clamp(0.0, 1.0)
+                                    .toDouble(),
+                                child: Transform.scale(
+                                    scale: _logoScale.value, child: child),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 230,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                            _rise(
+                              3,
+                              travel,
+                              NmBoard(
+                                label: tr('Help', 'Bantuan'),
+                                shadow: kNmYellow,
+                                onTap: widget.onHelp,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'Y',
+                                    type: 'skipall',
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _rise(
+                              4,
+                              travel,
+                              NmBoard(
+                                label: tr('Credits', 'Kredit'),
+                                shadow: kNmGreen,
+                                onTap: widget.onCredits,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'G',
+                                    type: 'num',
+                                    value: 7,
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _rise(
+                              5,
+                              travel,
+                              NmBoard(
+                                label: tr('Exit', 'Keluar'),
+                                shadow: kNmRed,
+                                onTap: widget.onExit,
+                                cards: const [
+                                  NmMiniCard(
+                                    color: 'R',
+                                    type: 'skip',
+                                    width: 40,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 34),
-          _rise(
-            0,
-            travel,
-            NmBoard(
-              label: tr('Play Game', 'Main'),
-              primary: true,
-              onTap: widget.onPlay,
-              cards: const [
-                NmMiniCard(
-                  color: 'W',
-                  type: 'wrev4',
-                  width: 40,
-                ),
-              ],
+            FadeTransition(
+              opacity: _foot,
+              child: Text(
+                tr('Unofficial fan project. UNO is a Mattel trademark.', 'Fan project tidak resmi. UNO adalah merek dagang Mattel.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10, color: Colors.white70),
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          _rise(
-            1,
-            travel,
-            NmBoard(
-              label: tr('Statistics', 'Statistik'),
-              shadow: kNmGreen,
-              onTap: widget.onStats,
-              cards: const [
-                NmMiniCard(
-                  color: 'G',
-                  type: 'discardall',
-                  width: 40,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _rise(
-            2,
-            travel,
-            NmBoard(
-              label: tr('Options', 'Opsi'),
-              shadow: kNmBlue,
-              onTap: widget.onOptions,
-              cards: const [
-                NmMiniCard(
-                  color: 'B',
-                  type: 'reverse',
-                  width: 40,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _rise(
-            3,
-            travel,
-            NmBoard(
-              label: tr('Help', 'Bantuan'),
-              shadow: kNmYellow,
-              onTap: widget.onHelp,
-              cards: const [
-                NmMiniCard(
-                  color: 'Y',
-                  type: 'skipall',
-                  width: 40,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _rise(
-            4,
-            travel,
-            NmBoard(
-              label: tr('Credits', 'Kredit'),
-              shadow: kNmGreen,
-              onTap: widget.onCredits,
-              cards: const [
-                NmMiniCard(
-                  color: 'G',
-                  type: 'num',
-                  value: 7,
-                  width: 40,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _rise(
-            5,
-            travel,
-            NmBoard(
-              label: tr('Exit', 'Keluar'),
-              shadow: kNmRed,
-              onTap: widget.onExit,
-              cards: const [
-                NmMiniCard(
-                  color: 'R',
-                  type: 'skip',
-                  width: 40,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 22),
-          FadeTransition(
-            opacity: _foot,
-            child: Text(
-              tr('Unofficial fan project. UNO is a Mattel trademark.', 'Fan project tidak resmi. UNO adalah merek dagang Mattel.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: Color(0xFF8A8A92)),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -266,8 +304,6 @@ class PlayModeScreen extends StatelessWidget {
   final VoidCallback onSingle;
   final VoidCallback onMulti;
   final VoidCallback onBack;
-
-  static const double _alignSpacer = 200;
 
   const PlayModeScreen({
     super.key,
@@ -280,41 +316,60 @@ class PlayModeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return NmScaffold(
       onBack: onBack,
-      child: NmScroll(
-        children: [
-          const Center(child: UnoLogo(width: 270)),
-          const SizedBox(height: 34),
-          NmBoard(
-            label: 'Single Player',
-            subtitle: tr('Play against 1 to 6 bots', 'Lawan bot, 1 sampai 6 bot'),
-            primary: true,
-            big: true,
-            onTap: onSingle,
-            cards: const [
-              NmMiniCard(
-                color: 'Y',
-                type: 'draw2',
-                width: 46,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 640,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Center(child: UnoLogo(width: 250)),
+                  const SizedBox(height: 28),
+                  Row(
+                    children: [
+                        Expanded(
+                          child: NmBoard(
+                            label: 'Single Player',
+                            subtitle: tr('Play against 1 to 6 bots', 'Lawan bot, 1 sampai 6 bot'),
+                            primary: true,
+                            big: true,
+                            onTap: onSingle,
+                            cards: const [
+                              NmMiniCard(
+                                color: 'Y',
+                                type: 'draw2',
+                                width: 46,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: NmBoard(
+                            label: 'Multiplayer',
+                            subtitle: tr('Online room (test mode)', 'Room online (mode test)'),
+                            shadow: kNmBlue,
+                            big: true,
+                            onTap: onMulti,
+                            cards: const [
+                              NmMiniCard(
+                                color: 'W',
+                                type: 'wdraw10',
+                                width: 46,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 20),
-          NmBoard(
-            label: 'Multiplayer',
-            subtitle: tr('Online room (test mode)', 'Room online (mode test)'),
-            big: true,
-            shadow: kNmBlue,
-            onTap: onMulti,
-            cards: const [
-              NmMiniCard(
-                color: 'W',
-                type: 'wdraw10',
-                width: 46,
-              ),
-            ],
-          ),
-          const SizedBox(height: _alignSpacer),
-        ],
+        ),
       ),
     );
   }

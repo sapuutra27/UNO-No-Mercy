@@ -35,6 +35,34 @@ class _HandPos {
   const _HandPos(this.center, this.width);
 }
 
+class _HandLayout {
+  final double left;
+  final double area;
+  final double cardWidth;
+  final double step;
+  const _HandLayout(this.left, this.area, this.cardWidth, this.step);
+
+  static const double raise = 12;
+
+  factory _HandLayout.of(double w, double h, double scale, int n) {
+    final left = min(260.0, w * 0.32);
+    final area = w - left - 16;
+    final base = min(72.0, h * 0.155) * scale;
+    final cw = min(base, area);
+    final step = n > 1 ? min(cw * 0.6, (area - cw) / (n - 1)) : 0.0;
+    return _HandLayout(left, area, cw, step);
+  }
+
+  double get cardHeight => cardWidth * 1.5;
+
+  double get height => cardHeight + raise + 6;
+
+  double x(int i, int n) {
+    final rowW = (n - 1) * step + cardWidth;
+    return left + 8 + (area - rowW) / 2 + i * step + cardWidth / 2;
+  }
+}
+
 class _SeatPos {
   final SeatSlot slot;
   final int count;
@@ -779,26 +807,14 @@ class _TableScreenState extends State<TableScreen> {
 
   _HandPos? _handTarget(GameView g, int id) {
     if (_boxW <= 0 || _boxH <= 0) return null;
-    final base = 72 * widget.settings.cardScale;
     final hand = g.hand.where((c) => !_holdHand.contains(c.id) || c.id == id).toList();
     if (widget.settings.autoSort) hand.sort(_cmp);
     final n = hand.length;
     final i = hand.indexWhere((c) => c.id == id);
     if (i < 0) return null;
-    final rows = n > 7 ? 2 : 1;
-    final per = max(1, (n / rows).ceil());
-    final wa = _boxW - 24;
-    final cw = min(base, wa / (1 + (per - 1) * 0.45));
-    final ch = cw * 1.5;
-    final ry = ch * 0.42;
-    final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
-    final row = i ~/ per;
-    final k = i % per;
-    final rc = min(per, n - row * per);
-    final rowW = (rc - 1) * hs + cw;
-    final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
-    final y = _boxH - 6 - ch / 2 - (rows - 1 - row) * ry;
-    return _HandPos(Offset(x, y), cw);
+    final l = _HandLayout.of(_boxW, _boxH, widget.settings.cardScale, n);
+    final y = _boxH - 6 - l.cardHeight / 2;
+    return _HandPos(Offset(l.x(i, n), y), l.cardWidth);
   }
 
   Future<void> _runReveal(int run, String victim, List<UnoCard> cards) async {
@@ -1306,10 +1322,10 @@ class _TableScreenState extends State<TableScreen> {
               alignment: Alignment.center,
               children: [
                 Positioned(
-                  left: (w - 300 * csc) / 2,
-                  top: (rowH - 300 * csc) / 2,
-                  width: 300 * csc,
-                  height: 300 * csc,
+                  left: (w - 270 * csc) / 2,
+                  top: (rowH - 270 * csc) / 2,
+                  width: 270 * csc,
+                  height: 270 * csc,
                   child: _DirectionRing(clockwise: g.dir == 1),
                 ),
                 Row(
@@ -1337,7 +1353,7 @@ class _TableScreenState extends State<TableScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 12),
           Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
           if (g.pending > 0)
             Padding(
@@ -1366,31 +1382,26 @@ class _TableScreenState extends State<TableScreen> {
 
   List<Widget> _scene(GameView g, bool myTurn, double w, double h) {
     final sc = widget.settings.cardScale;
-    final base = 72 * sc;
-    const statusH = 66.0;
-    const raise = 12.0;
-    final reserve = base * 1.5 * 1.42 + raise + 6;
-    final tableH = max(240.0, h - reserve - statusH);
-    final csc = min(sc, (w - 160) / 198).clamp(0.55, 1.3).toDouble();
-    final tw = 198 * csc;
-    final rowH = max(144 * csc, 117 * csc + 24);
-
     final hand = g.hand.where((c) => !_holdHand.contains(c.id)).toList();
     if (widget.settings.autoSort) hand.sort(_cmp);
     final n = hand.length;
-    final rows = n > 7 ? 2 : 1;
-    final per = max(1, (n / rows).ceil());
-    final wa = w - 24;
-    final cw = min(base, wa / (1 + (per - 1) * 0.45));
-    final ch = cw * 1.5;
-    final ry = ch * 0.42;
-    final hs = per > 1 ? min(cw * 0.6, (wa - cw) / (per - 1)) : 0.0;
-    final handH = ch + (rows - 1) * ry + raise + 6;
-
+    final layout = _HandLayout.of(w, h, sc, n);
+    const raise = _HandLayout.raise;
+    final cw = layout.cardWidth;
+    final ch = layout.cardHeight;
+    final handH = layout.height;
+    final statusW = layout.left;
+    final tableH = max(200.0, h - handH);
     final bw = (cw * 0.55).clamp(26.0, 40.0).toDouble();
     final hasTop = _others(g).length.isOdd;
     final areaTop = hasTop ? SeatLayout.topZone(bw) : SeatLayout.pad;
-    final coreH = rowH + 26 + 20;
+    final csc = min(sc, min((w - 160) / 198, (tableH - areaTop - 80) / 144))
+        .clamp(0.55, 1.3)
+        .toDouble();
+    final tw = 198 * csc;
+    final rowH = max(144 * csc, 117 * csc + 24);
+
+    final coreH = rowH + 12 + 20;
     final blockTop = max(areaTop, areaTop + (tableH - areaTop - coreH) / 2);
     final rowC = blockTop + rowH / 2;
     final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, rowC - 11);
@@ -1461,13 +1472,9 @@ class _TableScreenState extends State<TableScreen> {
 
     for (var i = 0; i < n; i++) {
       final card = hand[i];
-      final row = i ~/ per;
-      final k = i % per;
-      final rc = min(per, n - row * per);
-      final rowW = (rc - 1) * hs + cw;
-      final x = 12 + (wa - rowW) / 2 + k * hs + cw / 2;
+      final x = layout.x(i, n);
       final ok = myTurn && !_frozen && g.playable.contains(card.id);
-      final y = h - 6 - ch / 2 - (rows - 1 - row) * ry - (ok ? raise : 0);
+      final y = h - 6 - ch / 2 - (ok ? raise : 0);
       _handPos[card.id] = _HandPos(Offset(x, y), cw);
       final hk = 'h_${card.id}';
       final hinst = _instant.contains(hk);
@@ -1516,24 +1523,29 @@ class _TableScreenState extends State<TableScreen> {
     final myEm = _emotes[widget.client.pid];
     if (myEm != null) {
       out.add(Positioned(
-        left: 24,
-        bottom: handH + statusH + 2,
+        left: statusW,
+        bottom: handH + 2,
         child: IgnorePointer(child: _emoteBubble(myEm)),
       ));
     }
 
     out.add(Positioned(
       left: 0,
-      right: 0,
-      bottom: handH,
-      height: statusH,
-      child: Center(child: _status(g, myTurn)),
+      width: statusW,
+      bottom: 0,
+      height: handH,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: SizedBox(width: 260, child: _status(g, myTurn)),
+        ),
+      ),
     ));
 
     final meOut = g.seats.any((s) => s.pid == widget.client.pid && s.out);
     if (widget.client.isLocal && meOut && g.winner == null) {
       out.add(Positioned(
-        left: 0,
+        left: statusW,
         right: 0,
         bottom: 0,
         child: Center(child: _speedPicker()),
@@ -1546,7 +1558,7 @@ class _TableScreenState extends State<TableScreen> {
     if (showUno || showPick) {
       out.add(Positioned(
         key: const ValueKey('hand_dim'),
-        left: 0,
+        left: statusW,
         right: 0,
         bottom: 0,
         height: handH,
@@ -1556,7 +1568,7 @@ class _TableScreenState extends State<TableScreen> {
       ));
       out.add(Positioned(
         key: const ValueKey('hand_actions'),
-        left: 0,
+        left: statusW,
         right: 0,
         bottom: 0,
         height: handH,

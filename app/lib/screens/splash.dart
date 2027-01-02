@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/nm_ui.dart';
+
 class SplashScreen extends StatefulWidget {
   final VoidCallback onDone;
 
@@ -66,31 +68,37 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF17181B),
-      body: Center(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, child) => Opacity(
-            opacity: _opacity.value.clamp(0.0, 1.0).toDouble(),
-            child: Transform.scale(scale: _scale.value, child: child),
-          ),
-          child: Transform.rotate(
-            angle: -0.035,
-            child: Image.asset(
-              'assets/images/logo.png',
-              width: 270,
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Text(
-                'UNO\nNO MERCY',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFFF6C915),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const NmBackdrop(),
+          Center(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, child) => Opacity(
+                opacity: _opacity.value.clamp(0.0, 1.0).toDouble(),
+                child: Transform.scale(scale: _scale.value, child: child),
+              ),
+              child: Transform.rotate(
+                angle: -0.035,
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  width: 270,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text(
+                    'UNO\nNO MERCY',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFF6C915),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
