@@ -25,7 +25,7 @@ class SeatSlot {
     required this.arc,
   });
 
-  static const double lean = 25 / 31;
+  static const double lean = 0.8;
 
   double get cardHeight => cardWidth * cardAspect;
 
@@ -77,7 +77,7 @@ class SeatSlot {
 }
 
 class SeatLayout {
-  static const double sideAxis = 31 * pi / 180;
+  static const double sideAxis = 28 * pi / 180;
 
   static List<SeatSlot> compute(Stage stage, int n) {
     if (n <= 0) return const [];
@@ -85,21 +85,21 @@ class SeatLayout {
     final crowded = n >= 5;
 
     SeatSlot side(bool left) => SeatSlot(
-          center: stage.at(left ? 325 : 1347, crowded ? 488 : 448),
+          center: stage.at(left ? 300 : 1372, crowded ? 488 : 448),
           profile: stage.at(left ? 34 : 1424, crowded ? 196 : 150),
           profileUnit: k,
           axis: left ? -sideAxis : sideAxis,
           length: 220 * k,
           gap: 38 * k,
           cardWidth: 98 * k,
-          arc: 24 * k,
+          arc: 10 * k,
         );
 
     SeatSlot upper(
       double x,
       double px,
       double py, {
-      double y = 150,
+      double y = 96,
       double length = 258,
       double gap = 44,
       double width = 84,
@@ -113,14 +113,14 @@ class SeatLayout {
           length: length * k,
           gap: gap * k,
           cardWidth: width * k,
-          arc: 14 * k,
+          arc: 6 * k,
         );
 
     SeatSlot pair(double x, double px) =>
         upper(x, px, 8, length: 200, gap: 34, width: 66, scale: 0.85);
 
     SeatSlot trio(double x, double px) => upper(x, px, 8,
-        y: 130, length: 130, gap: 24, width: 58, scale: 0.75);
+        y: 92, length: 130, gap: 24, width: 58, scale: 0.75);
 
     switch (n) {
       case 1:

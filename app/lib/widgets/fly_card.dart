@@ -107,7 +107,26 @@ class _FlyCardState extends State<FlyCard> {
         turns: _arrived ? widget.angle / (2 * pi) : 0,
         duration: widget.duration,
         curve: Curves.easeOutCubic,
-        child: body,
+        child: IgnorePointer(
+          ignoring: !_arrived,
+          child: Opacity(
+            opacity: _arrived ? 1 : 0,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: _arrived ? 1.0 : 0.0),
+              duration: widget.duration,
+              curve: Curves.easeOutCubic,
+              builder: (context, v, child) => Transform.scale(
+                scaleX: 1,
+                scaleY: 0.66 + 0.34 * v,
+                child: Transform.rotate(
+                  angle: -58 * pi / 180 * (1 - v),
+                  child: child,
+                ),
+              ),
+              child: body,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -122,6 +141,7 @@ class PlayFlight extends StatelessWidget {
   final double fromAngle;
   final double toAngle;
   final bool flip;
+  final double toFlat;
   final VoidCallback onDone;
   final Duration duration;
 
@@ -136,6 +156,7 @@ class PlayFlight extends StatelessWidget {
     required this.toAngle,
     required this.flip,
     required this.onDone,
+    this.toFlat = 1,
     this.duration = const Duration(milliseconds: 460),
   });
 
@@ -165,7 +186,11 @@ class PlayFlight extends StatelessWidget {
           width: w,
           height: h,
           child: IgnorePointer(
-            child: Transform.rotate(angle: a, child: body),
+            child: Transform.scale(
+              scaleX: 1,
+              scaleY: lerpDouble(1, toFlat, t)!,
+              child: Transform.rotate(angle: a, child: body),
+            ),
           ),
         );
       },

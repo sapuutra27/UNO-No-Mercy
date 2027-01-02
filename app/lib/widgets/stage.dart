@@ -167,9 +167,9 @@ class _ArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const rx = 268.0;
-    const ry = 195.0;
-    final c = stage.at(836, 405);
+    const rx = 250.0;
+    const ry = 170.0;
+    final c = stage.at(836, 420);
     canvas.save();
     canvas.translate(c.dx, c.dy);
     canvas.scale(clockwise ? stage.k : -stage.k, stage.k);

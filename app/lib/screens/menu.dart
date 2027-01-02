@@ -36,7 +36,7 @@ class _MenuScreenState extends State<MenuScreen>
     duration: const Duration(milliseconds: 900),
   );
   late final PageController _pages =
-      PageController(initialPage: _last, viewportFraction: 0.3);
+      PageController(initialPage: _last, viewportFraction: 0.47);
   late final Animation<double> _in =
       CurvedAnimation(parent: _c, curve: Curves.easeOut);
 
@@ -80,13 +80,13 @@ class _MenuScreenState extends State<MenuScreen>
               : null,
           child: Center(
             child: Opacity(
-              opacity: 1 - 0.6 * away,
+              opacity: 1 - 0.35 * away,
               child: Transform.scale(
-                scale: 1 - 0.18 * away,
+                scale: 1 - 0.1 * away,
                 child: IgnorePointer(
                   ignoring: side,
                   child: SizedBox(
-                    width: 190,
+                    width: 186,
                     child: FittedBox(
                       child: SizedBox(width: 230, child: child),
                     ),
@@ -156,14 +156,26 @@ class _MenuScreenState extends State<MenuScreen>
               ),
             ),
             SizedBox(
-              height: 104,
-              child: PageView(
-                controller: _pages,
-                clipBehavior: Clip.none,
-                onPageChanged: (i) => _last = i,
-                children: [
-                  for (var i = 0; i < boards.length; i++) _item(i, boards[i]),
-                ],
+              width: 420,
+              height: 112,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  colors: [
+                    Color(0x00FFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0xFFFFFFFF),
+                    Color(0x00FFFFFF),
+                  ],
+                  stops: [0, 0.24, 0.76, 1],
+                ).createShader(rect),
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: (i) => _last = i,
+                  children: [
+                    for (var i = 0; i < boards.length; i++) _item(i, boards[i]),
+                  ],
+                ),
               ),
             ),
             Padding(

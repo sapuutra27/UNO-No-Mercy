@@ -220,7 +220,8 @@ class _Measure {
 
 class _TableScreenState extends State<TableScreen> {
   static const String _order = 'RYGBW';
-  static const int _trailMax = 3;
+  static const int _trailMax = 6;
+  static const double _flat = 0.66;
   StreamSubscription<String>? _sub;
 
   final GlobalKey _stackKey = GlobalKey();
@@ -598,7 +599,10 @@ class _TableScreenState extends State<TableScreen> {
     super.dispose();
   }
 
-  double _angleOf(int id) => (((id * 7919) % 21) - 10) * pi / 180;
+  double _angleOf(int id) => (((id * 7919) % 131) - 65) * pi / 180;
+
+  Offset _jitter(int id, double unit) =>
+      Offset(((id * 31) % 19 - 9) * unit, ((id * 53) % 15 - 7) * unit);
 
   _Measure? _measure(GlobalKey key) {
     final ro = key.currentContext?.findRenderObject();
@@ -705,8 +709,8 @@ class _TableScreenState extends State<TableScreen> {
         return;
       }
       final m = _measure(_discKey);
-      final to = m?.center ?? _discApprox;
       final toW = m?.width ?? _discApproxW;
+      final to = (m?.center ?? _discApprox) + _jitter(card.id, toW / 122);
       setState(() {
         _scheduled--;
         if (toW <= 0) {
@@ -1158,50 +1162,86 @@ class _TableScreenState extends State<TableScreen> {
   Widget _discardStack(GameView g, double w) {
     final shown = _shown ?? g.top;
     final under = _trail.where((c) => c.id != shown.id).toList();
-    return Container(
+    final unit = w / 122;
+    Widget layer(Widget child, int id) => Positioned.fill(
+          child: Transform.translate(
+            offset: _jitter(id, unit),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, 7 * unit),
+                  child: _lay(
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF150303),
+                        borderRadius: BorderRadius.circular(w * 0.1),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x66000000), blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                    id,
+                  ),
+                ),
+                _lay(child, id),
+              ],
+            ),
+          ),
+        );
+    return SizedBox(
       key: _discKey,
       width: w,
       height: w * cardAspect,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(w * 0.1),
-        boxShadow: widget.settings.glow
-            ? [
-                BoxShadow(
-                  color: colorOf(g.color),
-                  blurRadius: 26,
-                  spreadRadius: 4,
-                ),
-              ]
-            : null,
-      ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final c in under)
+          if (widget.settings.glow)
             Positioned.fill(
-              child: Transform.rotate(
-                angle: _angleOf(c.id),
-                child: UnoCardView(
-                  key: ValueKey('trail_${c.id}'),
-                  card: c,
-                  width: w,
+              child: Transform.scale(
+                scaleX: 1,
+                scaleY: _flat,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: colorOf(g.color).withAlpha(0x99),
+                        blurRadius: 30,
+                        spreadRadius: 6,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          Positioned.fill(
-            child: Transform.rotate(
-              angle: _angleOf(shown.id),
-              child: UnoCardView(
-                key: ValueKey('top_${shown.id}'),
-                card: shown,
+          for (final c in under)
+            layer(
+              UnoCardView(
+                key: ValueKey('trail_${c.id}'),
+                card: c,
                 width: w,
               ),
+              c.id,
             ),
+          layer(
+            UnoCardView(
+              key: ValueKey('top_${shown.id}'),
+              card: shown,
+              width: w,
+            ),
+            shown.id,
           ),
         ],
       ),
     );
   }
+
+  Widget _lay(Widget child, int id) => Transform.scale(
+        scaleX: 1,
+        scaleY: _flat,
+        child: Transform.rotate(angle: _angleOf(id), child: child),
+      );
 
   List<Widget> _center(GameView g, bool myTurn, Stage st, double w) {
     final k = st.k;
@@ -1211,9 +1251,9 @@ class _TableScreenState extends State<TableScreen> {
         !_frozen &&
         g.winner == null;
     final crowded = _others(g).length >= 5;
-    final pile = st.at(530, crowded ? 262 : 240);
-    final disc = st.at(832, 408);
-    final dw = 130 * k;
+    final pile = st.at(500, crowded ? 262 : 240);
+    final disc = st.at(832, 420);
+    final dw = 122 * k;
     _discApprox = disc;
     _discApproxW = dw;
     return [
@@ -1253,7 +1293,7 @@ class _TableScreenState extends State<TableScreen> {
       Positioned(
         left: 0,
         right: 0,
-        top: st.at(0, 545).dy,
+        top: st.at(0, 548).dy,
         child: IgnorePointer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1291,7 +1331,7 @@ class _TableScreenState extends State<TableScreen> {
       Positioned(
         left: 0,
         right: 0,
-        top: st.at(0, 225).dy,
+        top: st.at(0, 196).dy,
         child: IgnorePointer(child: Center(child: _noticeView(w))),
       ),
     ];
@@ -1310,7 +1350,7 @@ class _TableScreenState extends State<TableScreen> {
     final crowded = others.length >= 5;
 
     final out = <Widget>[..._center(g, myTurn, st, w)];
-    final pile = _pileC ?? st.at(530, crowded ? 262 : 240);
+    final pile = _pileC ?? st.at(500, crowded ? 262 : 240);
     final seenNow = <String>{};
     final dealStep = Sfx.dealStepMs(_freshCount(g));
     var fresh = 0;
@@ -1423,6 +1463,7 @@ class _TableScreenState extends State<TableScreen> {
         fromAngle: f.fromAngle,
         toAngle: f.toAngle,
         flip: f.flip,
+        toFlat: _flat,
         onDone: () => _landed(f),
       ));
     }
