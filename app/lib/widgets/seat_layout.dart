@@ -1,28 +1,35 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'stage.dart';
 import 'uno_card.dart';
 
 class SeatSlot {
   final Offset center;
-  final Offset chip;
+  final Offset profile;
+  final double profileUnit;
   final double axis;
   final double length;
+  final double gap;
   final double cardWidth;
+  final double arc;
 
   const SeatSlot({
     required this.center,
-    required this.chip,
+    required this.profile,
+    required this.profileUnit,
     required this.axis,
     required this.length,
+    required this.gap,
     required this.cardWidth,
+    required this.arc,
   });
 
   static const double lean = 25 / 31;
 
   double get cardHeight => cardWidth * cardAspect;
 
-  double get bow => cardWidth * 0.26;
+  Offset get face => profile + Offset(95, 128) * profileUnit;
 
   Offset get along => Offset(cos(axis), sin(axis));
 
@@ -34,7 +41,7 @@ class SeatSlot {
   bool get frontFirst => axis < 0;
 
   double stride(int count) =>
-      count <= 1 ? 0 : min(cardWidth * 0.5, length / (count - 1));
+      count <= 1 ? 0 : min(gap, length / (count - 1));
 
   double _span(int count) => stride(count) * max(0, count - 1);
 
@@ -55,15 +62,14 @@ class SeatSlot {
     final t = i * stride(count) - _span(count) / 2;
     return center +
         along * t +
-        outward * (bow * (u * u - 0.5) * _ratio(count));
+        outward * (arc * (u * u - 0.5) * _ratio(count));
   }
 
   double cardAngle(int index, int count) {
-    if (count <= 1) return axis * lean;
     final span = _span(count);
-    if (span <= 0) return axis * lean;
+    if (count <= 1 || span <= 0) return axis * lean;
     final u = _u(index.clamp(0, count - 1).toInt(), count);
-    final slope = 2 * bow * u * _ratio(count) / (span / 2);
+    final slope = 2 * arc * u * _ratio(count) / (span / 2);
     final down = Offset(-sin(axis), cos(axis));
     final side = outward.dx * down.dx + outward.dy * down.dy;
     return axis * lean + atan(slope * side);
@@ -71,71 +77,68 @@ class SeatSlot {
 }
 
 class SeatLayout {
-  static const double pad = 4;
-  static const double maxFan = 230;
-  static const double chipHalfW = 34;
-  static const double chipHalfH = 28;
   static const double sideAxis = 31 * pi / 180;
 
-  static double topZone(double cardW) => pad + cardW * cardAspect + cardW * 0.26 + 8;
-
-  static List<SeatSlot> compute(
-    double w,
-    double h,
-    int n,
-    double cardW,
-  ) {
+  static List<SeatSlot> compute(Stage stage, int n) {
     if (n <= 0) return const [];
-    final hasTop = n.isOdd;
-    final sides = n - (hasTop ? 1 : 0);
-    final left = sides ~/ 2;
-    final right = sides - left;
-    final ch = cardW * cardAspect;
+    final k = stage.k;
+    final crowded = n >= 5;
 
-    List<SeatSlot> side(int count, bool isLeft) {
-      final res = <SeatSlot>[];
-      if (count <= 0) return res;
-      final zoneH = (h - pad * 2) / count;
-      final len = min(
-        cardW * 3,
-        max(cardW * 1.2, (zoneH - ch) / sin(sideAxis)),
-      );
-      final halfX = (len * cos(sideAxis) + cardW) / 2;
-      final halfY = (len * sin(sideAxis) + ch) / 2;
-      final stacked = zoneH >= chipHalfH * 2 + halfY * 2;
-      for (var j = 0; j < count; j++) {
-        final zoneTop = pad + j * zoneH;
-        final top = zoneTop + (zoneH - chipHalfH * 2 - halfY * 2) / 2;
-        final chipX = pad + chipHalfW;
-        final chipY = stacked ? top + chipHalfH : zoneTop + zoneH / 2;
-        final fanX = stacked ? pad + 4 + halfX : pad + chipHalfW * 2 + halfX;
-        final fanY =
-            stacked ? top + chipHalfH * 2 + halfY : zoneTop + zoneH / 2;
-        res.add(SeatSlot(
-          center: Offset(isLeft ? fanX : w - fanX, fanY),
-          chip: Offset(isLeft ? chipX : w - chipX, chipY),
-          axis: isLeft ? -sideAxis : sideAxis,
-          length: len,
-          cardWidth: cardW,
-        ));
-      }
-      return res;
-    }
+    SeatSlot side(bool left) => SeatSlot(
+          center: stage.at(left ? 325 : 1347, crowded ? 488 : 448),
+          profile: stage.at(left ? 34 : 1424, crowded ? 196 : 150),
+          profileUnit: k,
+          axis: left ? -sideAxis : sideAxis,
+          length: 220 * k,
+          gap: 38 * k,
+          cardWidth: 98 * k,
+          arc: 24 * k,
+        );
 
-    final out = <SeatSlot>[];
-    out.addAll(side(left, true).reversed);
-    if (hasTop) {
-      final len = min(maxFan, min(cardW * 4, max(cardW, w * 0.3)));
-      final cy = pad + ch / 2 + cardW * 0.13;
-      out.add(SeatSlot(
-        center: Offset(w / 2, cy),
-        chip: Offset(w / 2 + len / 2 + cardW / 2 + chipHalfW + 6, pad + chipHalfH),
-        axis: 0,
-        length: len,
-        cardWidth: cardW,
-      ));
+    SeatSlot upper(
+      double x,
+      double px,
+      double py, {
+      double y = 150,
+      double length = 258,
+      double gap = 44,
+      double width = 84,
+      double scale = 1,
+    }) =>
+        SeatSlot(
+          center: stage.at(x, y),
+          profile: stage.at(px, py),
+          profileUnit: k * scale,
+          axis: 0,
+          length: length * k,
+          gap: gap * k,
+          cardWidth: width * k,
+          arc: 14 * k,
+        );
+
+    SeatSlot pair(double x, double px) =>
+        upper(x, px, 8, length: 200, gap: 34, width: 66, scale: 0.85);
+
+    SeatSlot trio(double x, double px) => upper(x, px, 8,
+        y: 130, length: 130, gap: 24, width: 58, scale: 0.75);
+
+    switch (n) {
+      case 1:
+        return [upper(836, 1082, 10)];
+      case 2:
+        return [side(true), side(false)];
+      case 3:
+        return [side(true), upper(836, 1082, 10), side(false)];
+      case 4:
+        return [side(true), pair(628, 280), pair(1044, 1222), side(false)];
+      default:
+        return [
+          side(true),
+          trio(506, 236),
+          trio(926, 656),
+          trio(1346, 1076),
+          side(false),
+        ];
     }
-    out.addAll(side(right, false));
-    return out;
   }
 }

@@ -31,6 +31,11 @@ CATATAN TAHAP 12
 - Kartu tangan mengecil dan gelap saat bukan giliran.
 - Belum ada animasi khusus tukar 7 dan oper 0.
 - Belum dikompilasi dan belum dites di HP.
+[x] 13. Tampilan meja disamakan dengan editor: latar merah bergaris, logo, profil, panah berputar, dek tarik, posisi, layar penuh
+
+CATATAN TAHAP 13
+- Semua posisi memakai kanvas 1672x941 (widgets/stage.dart), diskalakan mengikuti layar.
+- Belum dikompilasi dan belum dites di HP.
 
 CATATAN TAHAP 1
 - State baru "roulette" di engine.dart dan src/game.js, aksi baru spin / pesan {"t":"roulette","color":"R"}.

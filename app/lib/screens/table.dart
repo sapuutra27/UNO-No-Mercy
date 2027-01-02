@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../audio.dart';
 import '../engine.dart'
@@ -16,6 +17,7 @@ import '../widgets/bot_face.dart';
 import '../widgets/fly_card.dart';
 import '../widgets/nm_ui.dart' show nmAccent, NmSection, kNmInk;
 import '../widgets/seat_layout.dart';
+import '../widgets/stage.dart';
 import '../widgets/uno_card.dart';
 import '../lang.dart';
 
@@ -37,39 +39,29 @@ class _HandPos {
 }
 
 class _HandLayout {
-  final double left;
-  final double area;
+  final Stage stage;
   final double cardWidth;
   final double step;
-  const _HandLayout(this.left, this.area, this.cardWidth, this.step);
+  const _HandLayout(this.stage, this.cardWidth, this.step);
 
-  static const double raise = 12;
+  static const double raise = 26;
   static const double idleScale = 0.88;
   static const double tilt = 7 * pi / 180;
 
-  factory _HandLayout.of(double w, double h, double scale, int n) {
-    final left = min(260.0, w * 0.32);
-    final area = w - left - 16;
-    final base = min(80.0, h * 0.18) * scale;
-    final cw = min(base, area);
-    final step = n > 1 ? min(cw * 0.64, (area - cw) / (n - 1)) : 0.0;
-    return _HandLayout(left, area, cw, step);
+  factory _HandLayout.of(Stage stage, double scale, int n) {
+    final cw = 138 * scale * stage.k;
+    final step =
+        n > 1 ? min(88 * scale, 590 / (n - 1)) * stage.k : 0.0;
+    return _HandLayout(stage, cw, step);
   }
 
-  double get cardHeight => cardWidth * cardAspect;
-
-  double get height => cardHeight + raise + 8 + cardWidth * 0.14;
-
-  _HandPos place(int i, int n, double h, bool active) {
+  _HandPos place(int i, int n, bool active) {
     final f = active ? 1.0 : idleScale;
     final u = n > 1 ? i / (n - 1) * 2 - 1 : 0.0;
     final r = min(1.0, n / 7);
-    final x = left + 8 + area / 2 + (i - (n - 1) / 2) * step * f;
-    final y = h -
-        8 -
-        cardHeight / 2 -
-        cardWidth * 0.07 +
-        cardWidth * 0.14 * f * (u * u - 0.5) * r;
+    final base = stage.at(846, 790);
+    final x = base.dx + (i - (n - 1) / 2) * step * f;
+    final y = base.dy + 18 * stage.k * f * (u * u - 0.5) * r;
     return _HandPos(Offset(x, y), cardWidth * f, u * tilt * r);
   }
 }
@@ -220,55 +212,6 @@ class _TurnBarState extends State<_TurnBar>
   }
 }
 
-class _DirectionRing extends StatefulWidget {
-  final bool clockwise;
-
-  const _DirectionRing({required this.clockwise});
-
-  @override
-  State<_DirectionRing> createState() => _DirectionRingState();
-}
-
-class _DirectionRingState extends State<_DirectionRing>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 4200),
-  )..repeat();
-
-  late final Animation<double> _reverse =
-      Tween<double>(begin: 1, end: 0).animate(_c);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: RepaintBoundary(
-        child: RotationTransition(
-          turns: widget.clockwise ? _c : _reverse,
-          child: Transform.flip(
-            flipX: !widget.clockwise,
-            child: Image.asset(
-              'assets/images/direction.png',
-              fit: BoxFit.contain,
-              cacheWidth: 512,
-              color: const Color(0xD9FDD835),
-              colorBlendMode: BlendMode.srcIn,
-              gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Measure {
   final Offset center;
   final double width;
@@ -315,13 +258,13 @@ class _TableScreenState extends State<TableScreen> {
   StreamSubscription<EmoteEvent>? _emSub;
   final Map<String, _Em> _emotes = {};
   final Map<String, Timer> _emTimers = {};
-  final Map<String, Offset> _chipPos = {};
   int _emSeq = 0;
   int _emLast = 0;
 
   @override
   void initState() {
     super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _prev = widget.client.state;
     widget.client.addListener(_onState);
     _sub = widget.client.toasts.listen(_pushNotice);
@@ -651,6 +594,7 @@ class _TableScreenState extends State<TableScreen> {
     Sfx.instance.stopLow();
     Sfx.instance.cancelPending();
     Sfx.instance.setInGame(false);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
@@ -824,8 +768,9 @@ class _TableScreenState extends State<TableScreen> {
     final n = hand.length;
     final i = hand.indexWhere((c) => c.id == id);
     if (i < 0) return null;
-    final l = _HandLayout.of(_boxW, _boxH, widget.settings.cardScale, n);
-    return l.place(i, n, _boxH, g.turn == widget.client.pid && g.winner == null);
+    final l = _HandLayout.of(
+        Stage.fit(_boxW, _boxH), widget.settings.cardScale, n);
+    return l.place(i, n, g.turn == widget.client.pid && g.winner == null);
   }
 
   Future<void> _runReveal(int run, String victim, List<UnoCard> cards) async {
@@ -1075,124 +1020,70 @@ class _TableScreenState extends State<TableScreen> {
     return [...g.seats.skip(i + 1), ...g.seats.take(i)];
   }
 
-  Widget _initialText(String initial) {
-    return Text(
-      initial,
-      style: const TextStyle(
-        fontWeight: FontWeight.w700,
-        fontSize: 13,
-        color: Colors.white,
-      ),
-    );
-  }
-
-  Widget _avatar(String? url, String initial, String name) {
-    if (url == null) return _initialText(initial);
-    return ClipOval(
-      child: Image.asset(
-        url,
-        width: 30,
-        height: 30,
-        fit: BoxFit.cover,
-        cacheWidth: 90,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => BotFace(name: name, size: 30),
-      ),
-    );
-  }
-
-  Widget _chip(Seat s, bool active, GameView g) {
-    final c = widget.client;
-    final name = c.nameOf(s.pid);
-    final initial = name.isEmpty
-        ? '?'
-        : String.fromCharCodes(name.runes.take(1)).toUpperCase();
-    final avatar = c.avatarOf(s.pid);
-    final heavy = !s.out && s.count >= 20;
-    final showBar = active && g.turnMs > 0 && !s.out && !_frozen;
+  Widget _face(Seat s) {
+    final name = widget.client.nameOf(s.pid);
     final em = _emotes[s.pid];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: s.out ? const Color(0xFF2A2B30) : const Color(0xFF1D1F26),
-            border: Border.all(
-              color: active
-                  ? nmAccent(context).color
-                  : (heavy ? Colors.redAccent : Colors.white24),
-              width: active ? 2 : 1,
-            ),
-            boxShadow: active
-                ? [
-                    BoxShadow(
-                      color: nmAccent(context).color.withAlpha(0x73),
-                      blurRadius: 10,
-                    ),
-                  ]
-                : null,
+    if (s.pid != widget.client.pid && em != null) return _chipEmote(em);
+    if (s.out) {
+      return const ColoredBox(
+        color: Color(0xFF2A2B30),
+        child: FittedBox(child: Icon(Icons.close, color: Colors.white38)),
+      );
+    }
+    final drawn = FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: BotFace(name: name, size: 96),
+    );
+    final url = widget.client.avatarOf(s.pid);
+    if (url == null) return drawn;
+    return Image.asset(
+      url,
+      fit: BoxFit.cover,
+      cacheWidth: 180,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => drawn,
+    );
+  }
+
+  Widget _profile(
+      Seat s, int count, Offset at, double unit, bool active, GameView g) {
+    final showBar = active && g.turnMs > 0 && !s.out && !_frozen;
+    return Positioned(
+      key: ValueKey('profile_${s.pid}'),
+      left: at.dx,
+      top: at.dy,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          StageProfile(
+            name: widget.client.nameOf(s.pid),
+            face: _face(s),
+            count: s.out ? null : count,
+            active: active,
+            heavy: count >= 20,
+            unit: unit,
           ),
-          child: em != null
-              ? _chipEmote(em)
-              : s.out
-                  ? const Icon(Icons.close, size: 15, color: Colors.white38)
-                  : _avatar(avatar, initial, name),
-        ),
-        const SizedBox(height: 2),
-        SizedBox(
-          width: 64,
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: s.out
-                  ? Colors.white38
-                  : (active ? nmAccent(context).color : Colors.white),
-              shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
-            ),
-          ),
-        ),
-        SizedBox(
-          width: 44,
-          height: 7,
-          child: showBar
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: _TurnBar(
-                    key: ValueKey('bot_turn_${g.turnSeq}_${s.pid}'),
-                    leftMs: g.turnLeft,
-                    totalMs: g.turnMs,
-                    mine: true,
-                    height: 4,
-                  ),
-                )
-              : null,
-        ),
-        if (!s.out && s.count == 1)
-          SizedBox(
-            width: 44,
-            height: 0,
-            child: OverflowBox(
-              minHeight: 0,
-              maxHeight: 22,
-              maxWidth: 64,
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: _unoTag(),
-              ),
+          Padding(
+            padding: EdgeInsets.only(left: 22 * unit),
+            child: SizedBox(
+              width: 146 * unit,
+              child: showBar
+                  ? _TurnBar(
+                      key: ValueKey('turn_${g.turnSeq}_${s.pid}'),
+                      leftMs: g.turnLeft,
+                      totalMs: g.turnMs,
+                      mine: true,
+                      height: 4,
+                    )
+                  : (!s.out && s.count == 1
+                      ? Center(child: _unoTag())
+                      : const SizedBox.shrink()),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1264,8 +1155,7 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _discardStack(GameView g, double csc) {
-    final w = 96 * csc;
+  Widget _discardStack(GameView g, double w) {
     final shown = _shown ?? g.top;
     final under = _trail.where((c) => c.id != shown.id).toList();
     return Container(
@@ -1273,7 +1163,7 @@ class _TableScreenState extends State<TableScreen> {
       width: w,
       height: w * cardAspect,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(w * 0.1),
         boxShadow: widget.settings.glow
             ? [
                 BoxShadow(
@@ -1313,115 +1203,114 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _centerBlock(
-      GameView g, bool myTurn, double csc, double top, double rowH, double w) {
+  List<Widget> _center(GameView g, bool myTurn, Stage st, double w) {
+    final k = st.k;
     final canDraw = myTurn &&
         !g.drewThisTurn &&
         !g.roulette &&
         !_frozen &&
         g.winner == null;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: rowH,
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Positioned(
-                  left: (w - 270 * csc) / 2,
-                  top: (rowH - 270 * csc) / 2,
-                  width: 270 * csc,
-                  height: 270 * csc,
-                  child: _DirectionRing(clockwise: g.dir == 1),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    GestureDetector(
-                      onTap: canDraw ? widget.client.draw : null,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          UnoCardView(
-                              key: _pileKey, faceDown: true, width: 78 * csc),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${g.drawCount + _holdPile}',
-                            style: const TextStyle(color: Colors.white60),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: 24 * csc),
-                    _discardStack(g, csc),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(tr('Color: ${colorName(g.color)}', 'Warna: ${colorName(g.color)}')),
-          if (g.pending > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFB71C1C),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  tr('Stack +${g.pending}', 'Tumpukan +${g.pending}'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
+    final crowded = _others(g).length >= 5;
+    final pile = st.at(530, crowded ? 262 : 240);
+    final disc = st.at(832, 408);
+    final dw = 130 * k;
+    _discApprox = disc;
+    _discApproxW = dw;
+    return [
+      Positioned.fill(
+        child: StageArrows(stage: st, clockwise: g.dir == 1),
+      ),
+      Positioned(
+        left: pile.dx - 60 * k,
+        top: pile.dy - 70 * k,
+        width: 120 * k,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: canDraw ? widget.client.draw : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 140 * k,
+                child: Center(child: StageDeck(key: _pileKey, k: k)),
+              ),
+              Text(
+                '${g.drawCount + _holdPile}',
+                style: TextStyle(
+                  fontSize: max(10.0, 26 * k),
+                  color: Colors.white70,
                 ),
               ),
-            ),
-          _noticeView(w),
-        ],
+            ],
+          ),
+        ),
       ),
-    );
+      Positioned(
+        left: disc.dx - dw / 2,
+        top: disc.dy - dw * cardAspect / 2,
+        child: _discardStack(g, dw),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: st.at(0, 545).dy,
+        child: IgnorePointer(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr('Color: ${colorName(g.color)}',
+                    'Warna: ${colorName(g.color)}'),
+                style: TextStyle(
+                  fontSize: max(11.0, 30 * k),
+                  color: Colors.white,
+                  shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
+                ),
+              ),
+              if (g.pending > 0)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF212121),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white),
+                  ),
+                  child: Text(
+                    tr('Stack +${g.pending}', 'Tumpukan +${g.pending}'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: max(12.0, 34 * k),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: st.at(0, 225).dy,
+        child: IgnorePointer(child: Center(child: _noticeView(w))),
+      ),
+    ];
   }
 
   List<Widget> _scene(GameView g, bool myTurn, double w, double h) {
+    final st = Stage.fit(w, h);
+    final k = st.k;
     final sc = widget.settings.cardScale;
     final hand = g.hand.where((c) => !_holdHand.contains(c.id)).toList();
     if (widget.settings.autoSort) hand.sort(_cmp);
     final n = hand.length;
-    final layout = _HandLayout.of(w, h, sc, n);
-    const raise = _HandLayout.raise;
-    final cw = layout.cardWidth;
-    final handH = layout.height;
-    final statusW = layout.left;
-    final tableH = max(200.0, h - handH);
-    final bw = (cw * 0.62).clamp(30.0, 44.0).toDouble();
-    final hasTop = _others(g).length.isOdd;
-    final areaTop = hasTop ? SeatLayout.topZone(bw) : SeatLayout.pad;
-    final csc = min(sc, min((w - 160) / 198, (tableH - areaTop - 80) / 144))
-        .clamp(0.55, 1.3)
-        .toDouble();
-    final tw = 198 * csc;
-    final rowH = max(144 * csc, 117 * csc + 24);
-
-    final coreH = rowH + 12 + 20;
-    final blockTop = max(areaTop, areaTop + (tableH - areaTop - coreH) / 2);
-    final rowC = blockTop + rowH / 2;
-    final pile = _pileC ?? Offset(w / 2 - tw / 2 + 39 * csc, rowC - 11);
-    _discApprox = Offset(w / 2 - tw / 2 + 150 * csc, rowC);
-    _discApproxW = 96 * csc;
+    final layout = _HandLayout.of(st, sc, n);
     final others = _others(g);
-    final slots = SeatLayout.compute(w, tableH, others.length, bw);
+    final slots = SeatLayout.compute(st, others.length);
+    final crowded = others.length >= 5;
 
-    final out = <Widget>[_centerBlock(g, myTurn, csc, blockTop, rowH, w)];
+    final out = <Widget>[..._center(g, myTurn, st, w)];
+    final pile = _pileC ?? st.at(530, crowded ? 262 : 240);
     final seenNow = <String>{};
     final dealStep = Sfx.dealStepMs(_freshCount(g));
     var fresh = 0;
@@ -1442,10 +1331,10 @@ class _TableScreenState extends State<TableScreen> {
       final cnt = _shownCount(s);
       _seatPos[s.pid] = _SeatPos(slot, cnt);
       final order = [
-        for (var k = 0; k < cnt; k++) slot.frontFirst ? cnt - 1 - k : k,
+        for (var j = 0; j < cnt; j++) slot.frontFirst ? cnt - 1 - j : j,
       ];
-      for (final k in order) {
-        final fk = 'o_${s.pid}_$k';
+      for (final j in order) {
+        final fk = 'o_${s.pid}_$j';
         final inst = _instant.contains(fk);
         if (inst) seenNow.add(fk);
         out.add(FlyCard(
@@ -1453,9 +1342,9 @@ class _TableScreenState extends State<TableScreen> {
           instant: inst,
           delay: inst ? Duration.zero : delayFor(fk),
           from: pile,
-          to: slot.cardCenter(k, cnt),
+          to: slot.cardCenter(j, cnt),
           width: slot.cardWidth,
-          angle: slot.cardAngle(k, cnt),
+          angle: slot.cardAngle(j, cnt),
           child: UnoCardView(faceDown: true, width: slot.cardWidth),
         ));
       }
@@ -1464,23 +1353,36 @@ class _TableScreenState extends State<TableScreen> {
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final active = g.turn == s.pid && g.winner == null;
-      final cp = slots[i].chip;
-      _chipPos[s.pid] = cp;
-      out.add(Positioned(
-        left: cp.dx,
-        top: cp.dy,
-        child: FractionalTranslation(
-          translation: const Offset(-0.5, -0.5),
-          child: _chip(s, active, g),
-        ),
-      ));
+      out.add(_profile(
+          s, _shownCount(s), slots[i].profile, slots[i].profileUnit, active, g));
     }
+
+    final mine = g.seats.where((s) => s.pid == widget.client.pid).toList();
+    final myAt = st.at(210, 690);
+    if (mine.isNotEmpty) {
+      out.add(_profile(mine.first, n, myAt, k, myTurn, g));
+    }
+
+    final logo = st.at(30, 12);
+    out.add(Positioned(
+      left: logo.dx,
+      top: logo.dy,
+      width: 165 * k,
+      height: 123 * k,
+      child: IgnorePointer(
+        child: Image.asset(
+          'assets/images/logo.png',
+          fit: BoxFit.contain,
+          cacheWidth: 360,
+        ),
+      ),
+    ));
 
     for (var i = 0; i < n; i++) {
       final card = hand[i];
       final ok = myTurn && !_frozen && g.playable.contains(card.id);
-      final pos = layout.place(i, n, h, myTurn);
-      final at = pos.center.translate(0, ok ? -raise : 0);
+      final pos = layout.place(i, n, myTurn);
+      final at = pos.center.translate(0, ok ? -_HandLayout.raise * k : 0);
       _handPos[card.id] = _HandPos(at, pos.width, pos.angle);
       final hk = 'h_${card.id}';
       final hinst = _instant.contains(hk);
@@ -1508,6 +1410,8 @@ class _TableScreenState extends State<TableScreen> {
 
     _seen = seenNow;
 
+    out.add(_status(g, myTurn, st, w, h));
+
     for (final f in _flights) {
       out.add(PlayFlight(
         key: ValueKey('f_${f.id}'),
@@ -1529,29 +1433,32 @@ class _TableScreenState extends State<TableScreen> {
     final myEm = _emotes[widget.client.pid];
     if (myEm != null) {
       out.add(Positioned(
-        left: statusW,
-        bottom: handH + 2,
+        left: st.at(380, 0).dx,
+        top: st.at(0, 670).dy,
         child: IgnorePointer(child: _emoteBubble(myEm)),
       ));
     }
 
     out.add(Positioned(
-      left: 0,
-      width: statusW,
-      bottom: 0,
-      height: handH,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(width: 260, child: _status(g, myTurn)),
-        ),
-      ),
+      top: 0,
+      right: 0,
+      child: widget.client.isLocal
+          ? IconButton(
+              tooltip: tr('Quit', 'Keluar'),
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.logout, size: 22),
+            )
+          : IconButton(
+              tooltip: tr('Emotes', 'Emote'),
+              onPressed: _openEmotes,
+              icon: const Icon(Icons.emoji_emotions_outlined, size: 24),
+            ),
     ));
 
     final meOut = g.seats.any((s) => s.pid == widget.client.pid && s.out);
     if (widget.client.isLocal && meOut && g.winner == null) {
       out.add(Positioned(
-        left: statusW,
+        left: 0,
         right: 0,
         bottom: 0,
         child: Center(child: _speedPicker()),
@@ -1562,22 +1469,22 @@ class _TableScreenState extends State<TableScreen> {
     final showUno = g.winner == null && g.unoPid != null && (unoMine || !meOut);
     final showPick = myTurn && g.roulette && !_frozen;
     if (showUno || showPick) {
-      out.add(Positioned(
+      final area = Rect.fromPoints(st.at(426, 665), st.at(1266, 930));
+      out.add(Positioned.fromRect(
         key: const ValueKey('hand_dim'),
-        left: statusW,
-        right: 0,
-        bottom: 0,
-        height: handH,
+        rect: area,
         child: const IgnorePointer(
-          child: ColoredBox(color: Color(0x80000000)),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0x80000000),
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+            ),
+          ),
         ),
       ));
-      out.add(Positioned(
+      out.add(Positioned.fromRect(
         key: const ValueKey('hand_actions'),
-        left: statusW,
-        right: 0,
-        bottom: 0,
-        height: handH,
+        rect: area,
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -1649,10 +1556,6 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _status(GameView g, bool myTurn) {
-    return _statusRow(g, myTurn);
-  }
-
   Widget _speedPicker() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -1687,15 +1590,18 @@ class _TableScreenState extends State<TableScreen> {
     );
   }
 
-  Widget _statusRow(GameView g, bool myTurn) {
+  Widget _status(
+      GameView g, bool myTurn, Stage st, double w, double h) {
     final c = widget.client;
+    final k = st.k;
     final over = g.winner != null;
     final canDraw =
         myTurn && !g.drewThisTurn && !g.roulette && !_frozen && !over;
     final mustPlay = myTurn && g.drewThisTurn && !over;
     final mine = g.seats.where((s) => s.pid == c.pid).toList();
     final score = mine.isEmpty ? 0 : mine.first.score;
-    final roundText = tr('Round ${g.round}  ·  $score/$targetScore', 'Ronde ${g.round}  ·  $score/$targetScore');
+    final roundText = tr('Round ${g.round} - $score/$targetScore',
+        'Ronde ${g.round} - $score/$targetScore');
     String text;
     if (over) {
       text = tr('Game over', 'Permainan selesai');
@@ -1713,87 +1619,42 @@ class _TableScreenState extends State<TableScreen> {
     } else {
       text = tr("${c.nameOf(g.turn)}'s turn", 'Giliran ${c.nameOf(g.turn)}');
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
-        children: [
-          if (!c.isLocal)
-            IconButton(
-              tooltip: tr('Emotes', 'Emote'),
-              onPressed: _openEmotes,
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              icon: const Icon(Icons.emoji_emotions_outlined, size: 24),
-            ),
-          if (c.isLocal)
-            IconButton(
-              tooltip: tr('Quit', 'Keluar'),
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.logout, size: 20),
-            ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  roundText,
-                  style: const TextStyle(fontSize: 11, color: Colors.white54),
-                ),
-                Text(
-                  text,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: myTurn && !over ? nmAccent(context).color : Colors.white70,
-                  ),
-                ),
-                if (!over && g.turnMs > 0 && myTurn && !_frozen) ...[
-                  const SizedBox(height: 4),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.schedule,
-                          size: 14,
-                          color: myTurn ? nmAccent(context).color : Colors.white54,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: _TurnBar(
-                            key: ValueKey('turn_${g.turnSeq}'),
-                            leftMs: g.turnLeft,
-                            totalMs: g.turnMs,
-                            mine: myTurn,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+    const shadow = [Shadow(color: Colors.black, blurRadius: 4)];
+    Widget line(String value, double size, Color color) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(
+            value,
+            style: TextStyle(fontSize: size, color: color, shadows: shadow),
           ),
+        );
+    return Positioned(
+      right: w - st.at(1650, 0).dx,
+      bottom: h - st.at(0, 925).dy,
+      width: 400 * k,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
           if (canDraw)
-            OutlinedButton(
+            FilledButton(
               onPressed: c.draw,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: nmAccent(context).color,
-                side: BorderSide(color: nmAccent(context).color),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFCD14),
+                foregroundColor: const Color(0xFF100606),
                 shape: const StadiumBorder(),
                 minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-                textStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
               ),
-              child: Text(g.pending > 0 ? tr('Draw ${g.pending}', 'Tarik ${g.pending}') : tr('Draw', 'Tarik')),
+              child: Text(g.pending > 0
+                  ? tr('Draw ${g.pending}', 'Tarik ${g.pending}')
+                  : tr('Draw', 'Tarik')),
             ),
+          line(roundText, max(11.0, 27 * k), Colors.white),
+          line(
+            text,
+            max(14.0, 36 * k),
+            myTurn && !over ? const Color(0xFFFFCD14) : Colors.white,
+          ),
         ],
       ),
     );
@@ -1924,25 +1785,38 @@ class _TableScreenState extends State<TableScreen> {
     final g = c.state!;
     final myTurn = g.turn == c.pid && g.winner == null;
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            _boxW = box.maxWidth;
-            _boxH = box.maxHeight;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              final m = _measure(_pileKey);
-              if (m != null) _pileC = m.center;
-            });
-            return Stack(
-              key: _stackKey,
-              children: [
-                ..._scene(g, myTurn, box.maxWidth, box.maxHeight),
-                if (g.winner != null) _winner(g),
-              ],
-            );
-          },
-        ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: StageBackground(MediaQuery.paddingOf(context)),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  _boxW = box.maxWidth;
+                  _boxH = box.maxHeight;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final m = _measure(_pileKey);
+                    if (m != null) _pileC = m.center;
+                  });
+                  return Stack(
+                    key: _stackKey,
+                    children: [
+                      ..._scene(g, myTurn, box.maxWidth, box.maxHeight),
+                      if (g.winner != null) _winner(g),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
