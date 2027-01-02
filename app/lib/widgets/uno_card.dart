@@ -40,6 +40,7 @@ String colorName(String c) {
 const String _cardRoot = 'assets/cards';
 const int _cardCacheMin = 240;
 const int _cardCacheMax = 384;
+const double cardAspect = 586 / 384;
 
 const Map<String, String> _colorFolders = {
   'R': 'red',
@@ -151,7 +152,7 @@ class UnoCardView extends StatelessWidget {
     final path = faceDown || c == null
         ? '$_cardRoot/back_card.png'
         : cardAsset(c.color, c.type, c.value);
-    final height = width * 1.5;
+    final height = width * cardAspect;
     return Image.asset(
       path,
       width: width,

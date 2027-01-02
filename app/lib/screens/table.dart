@@ -32,7 +32,8 @@ class TableScreen extends StatefulWidget {
 class _HandPos {
   final Offset center;
   final double width;
-  const _HandPos(this.center, this.width);
+  final double angle;
+  const _HandPos(this.center, this.width, [this.angle = 0]);
 }
 
 class _HandLayout {
@@ -43,23 +44,33 @@ class _HandLayout {
   const _HandLayout(this.left, this.area, this.cardWidth, this.step);
 
   static const double raise = 12;
+  static const double idleScale = 0.88;
+  static const double tilt = 7 * pi / 180;
 
   factory _HandLayout.of(double w, double h, double scale, int n) {
     final left = min(260.0, w * 0.32);
     final area = w - left - 16;
-    final base = min(72.0, h * 0.155) * scale;
+    final base = min(80.0, h * 0.18) * scale;
     final cw = min(base, area);
-    final step = n > 1 ? min(cw * 0.6, (area - cw) / (n - 1)) : 0.0;
+    final step = n > 1 ? min(cw * 0.64, (area - cw) / (n - 1)) : 0.0;
     return _HandLayout(left, area, cw, step);
   }
 
-  double get cardHeight => cardWidth * 1.5;
+  double get cardHeight => cardWidth * cardAspect;
 
-  double get height => cardHeight + raise + 6;
+  double get height => cardHeight + raise + 8 + cardWidth * 0.14;
 
-  double x(int i, int n) {
-    final rowW = (n - 1) * step + cardWidth;
-    return left + 8 + (area - rowW) / 2 + i * step + cardWidth / 2;
+  _HandPos place(int i, int n, double h, bool active) {
+    final f = active ? 1.0 : idleScale;
+    final u = n > 1 ? i / (n - 1) * 2 - 1 : 0.0;
+    final r = min(1.0, n / 7);
+    final x = left + 8 + area / 2 + (i - (n - 1) / 2) * step * f;
+    final y = h -
+        8 -
+        cardHeight / 2 -
+        cardWidth * 0.07 +
+        cardWidth * 0.14 * f * (u * u - 0.5) * r;
+    return _HandPos(Offset(x, y), cardWidth * f, u * tilt * r);
   }
 }
 
@@ -708,6 +719,7 @@ class _TableScreenState extends State<TableScreen> {
       if (hp != null) {
         from = hp.center;
         fromW = hp.width;
+        fromA = hp.angle;
       }
     } else if (p.turn != me) {
       final sp = _seatPos[p.turn];
@@ -715,7 +727,7 @@ class _TableScreenState extends State<TableScreen> {
         final idx = topId % sp.count;
         from = sp.slot.cardCenter(idx, sp.count);
         fromW = sp.slot.cardWidth;
-        fromA = sp.slot.cardAngle;
+        fromA = sp.slot.cardAngle(idx, sp.count);
         flip = true;
       }
     }
@@ -813,8 +825,7 @@ class _TableScreenState extends State<TableScreen> {
     final i = hand.indexWhere((c) => c.id == id);
     if (i < 0) return null;
     final l = _HandLayout.of(_boxW, _boxH, widget.settings.cardScale, n);
-    final y = _boxH - 6 - l.cardHeight / 2;
-    return _HandPos(Offset(l.x(i, n), y), l.cardWidth);
+    return l.place(i, n, _boxH, g.turn == widget.client.pid && g.winner == null);
   }
 
   Future<void> _runReveal(int run, String victim, List<UnoCard> cards) async {
@@ -868,13 +879,14 @@ class _TableScreenState extends State<TableScreen> {
         if (hp != null) {
           to = hp.center;
           toW = hp.width;
+          toA = hp.angle;
         }
       } else {
         final sp = _seatPos[victim];
         if (sp != null) {
           to = sp.slot.cardCenter(sp.count, sp.count + 1);
           toW = sp.slot.cardWidth;
-          toA = sp.slot.cardAngle;
+          toA = sp.slot.cardAngle(sp.count, sp.count + 1);
           toBack = true;
         }
       }
@@ -928,7 +940,7 @@ class _TableScreenState extends State<TableScreen> {
   Widget _revealView(_Rv r) {
     if (r.phase == 1) {
       final w = r.toW;
-      final h = w * 1.5;
+      final h = w * cardAspect;
       return Positioned(
         key: ValueKey('rv_${r.id}_1'),
         left: r.to.dx - w / 2,
@@ -1259,7 +1271,7 @@ class _TableScreenState extends State<TableScreen> {
     return Container(
       key: _discKey,
       width: w,
-      height: w * 1.5,
+      height: w * cardAspect,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         boxShadow: widget.settings.glow
@@ -1388,11 +1400,10 @@ class _TableScreenState extends State<TableScreen> {
     final layout = _HandLayout.of(w, h, sc, n);
     const raise = _HandLayout.raise;
     final cw = layout.cardWidth;
-    final ch = layout.cardHeight;
     final handH = layout.height;
     final statusW = layout.left;
     final tableH = max(200.0, h - handH);
-    final bw = (cw * 0.55).clamp(26.0, 40.0).toDouble();
+    final bw = (cw * 0.62).clamp(30.0, 44.0).toDouble();
     final hasTop = _others(g).length.isOdd;
     final areaTop = hasTop ? SeatLayout.topZone(bw) : SeatLayout.pad;
     final csc = min(sc, min((w - 160) / 198, (tableH - areaTop - 80) / 144))
@@ -1430,14 +1441,9 @@ class _TableScreenState extends State<TableScreen> {
       final slot = slots[i];
       final cnt = _shownCount(s);
       _seatPos[s.pid] = _SeatPos(slot, cnt);
-      final order = [for (var k = 0; k < cnt; k++) k];
-      final sper = slot.perRow(cnt);
-      order.sort((a, b) {
-        final ra = a ~/ sper;
-        final rb = b ~/ sper;
-        if (ra != rb) return rb - ra;
-        return slot.topFirst ? b.compareTo(a) : a.compareTo(b);
-      });
+      final order = [
+        for (var k = 0; k < cnt; k++) slot.frontFirst ? cnt - 1 - k : k,
+      ];
       for (final k in order) {
         final fk = 'o_${s.pid}_$k';
         final inst = _instant.contains(fk);
@@ -1449,7 +1455,7 @@ class _TableScreenState extends State<TableScreen> {
           from: pile,
           to: slot.cardCenter(k, cnt),
           width: slot.cardWidth,
-          angle: slot.cardAngle,
+          angle: slot.cardAngle(k, cnt),
           child: UnoCardView(faceDown: true, width: slot.cardWidth),
         ));
       }
@@ -1458,7 +1464,7 @@ class _TableScreenState extends State<TableScreen> {
     for (var i = 0; i < others.length && i < slots.length; i++) {
       final s = others[i];
       final active = g.turn == s.pid && g.winner == null;
-      final cp = slots[i].chipAt(_shownCount(s));
+      final cp = slots[i].chip;
       _chipPos[s.pid] = cp;
       out.add(Positioned(
         left: cp.dx,
@@ -1472,10 +1478,10 @@ class _TableScreenState extends State<TableScreen> {
 
     for (var i = 0; i < n; i++) {
       final card = hand[i];
-      final x = layout.x(i, n);
       final ok = myTurn && !_frozen && g.playable.contains(card.id);
-      final y = h - 6 - ch / 2 - (ok ? raise : 0);
-      _handPos[card.id] = _HandPos(Offset(x, y), cw);
+      final pos = layout.place(i, n, h, myTurn);
+      final at = pos.center.translate(0, ok ? -raise : 0);
+      _handPos[card.id] = _HandPos(at, pos.width, pos.angle);
       final hk = 'h_${card.id}';
       final hinst = _instant.contains(hk);
       if (hinst) seenNow.add(hk);
@@ -1484,17 +1490,17 @@ class _TableScreenState extends State<TableScreen> {
         instant: hinst,
         delay: hinst ? Duration.zero : delayFor(hk),
         from: pile,
-        to: Offset(x, y),
-        width: cw,
-        angle: 0,
-        back: UnoCardView(faceDown: true, width: cw),
+        to: at,
+        width: pos.width,
+        angle: pos.angle,
+        back: UnoCardView(faceDown: true, width: pos.width),
         child: GestureDetector(
           onTap: () => _tapCard(card),
           child: UnoCardView(
             card: card,
-            width: cw,
+            width: pos.width,
             showIndex: true,
-            dimmed: myTurn && !ok,
+            dimmed: !ok,
           ),
         ),
       ));

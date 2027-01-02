@@ -84,7 +84,7 @@ class _FlyCardState extends State<FlyCard> {
   Widget build(BuildContext context) {
     final p = _arrived ? widget.to : widget.from;
     final w = widget.width;
-    final h = w * 1.5;
+    final h = w * cardAspect;
     final back = widget.back;
     final Widget body = back == null
         ? widget.child
@@ -150,7 +150,7 @@ class PlayFlight extends StatelessWidget {
         final c = Offset.lerp(from, to, t)!;
         final w = lerpDouble(fromWidth, toWidth, t)!;
         final a = lerpDouble(fromAngle, toAngle, t)!;
-        final h = w * 1.5;
+        final h = w * cardAspect;
         final face = UnoCardView(card: card, width: w, showIndex: !flip && t < 0.5);
         final Widget body = flip
             ? FlipFace(
@@ -212,7 +212,7 @@ class RevealFlight extends StatelessWidget {
         final c = Offset.lerp(from, to, t)!;
         final w = lerpDouble(fromWidth, toWidth, t)!;
         final a = lerpDouble(fromAngle, toAngle, t)!;
-        final h = w * 1.5;
+        final h = w * cardAspect;
         final up0 = fromBack ? 0.0 : 1.0;
         final up1 = toBack ? 0.0 : 1.0;
         final up = lerpDouble(up0, up1, t)!;

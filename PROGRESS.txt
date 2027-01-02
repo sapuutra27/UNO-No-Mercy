@@ -24,6 +24,13 @@ STATUS
 [x] 8. Kartu lawan/bot hanya tampil separuh di tepi layar; jika banyak, slot kedua digeser ke paling atas agar terlihat banyak
 [x] 10. Ubah versi ke 1.0.0 (app/pubspec.yaml sekarang 0.1.0+1, cek juga layar credits/menu)
 [x] 11. HP 32-bit: desain kartu tidak ter-load dan patah-patah. Optimasi untuk HP spek rendah
+[x] 12. Kartu utuh (rasio 384:586), deret melengkung ke pemiliknya, zoom kartu tangan saat giliran
+
+CATATAN TAHAP 12
+- Kartu lawan tampil utuh satu baris dengan ukuran seragam (menggantikan tahap 8).
+- Kartu tangan mengecil dan gelap saat bukan giliran.
+- Belum ada animasi khusus tukar 7 dan oper 0.
+- Belum dikompilasi dan belum dites di HP.
 
 CATATAN TAHAP 1
 - State baru "roulette" di engine.dart dan src/game.js, aksi baru spin / pesan {"t":"roulette","color":"R"}.
