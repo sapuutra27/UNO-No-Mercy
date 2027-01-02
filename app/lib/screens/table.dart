@@ -183,9 +183,8 @@ class _TurnBarState extends State<_TurnBar>
 
 class _DirectionRing extends StatefulWidget {
   final bool clockwise;
-  final Color color;
 
-  const _DirectionRing({required this.clockwise, required this.color});
+  const _DirectionRing({required this.clockwise});
 
   @override
   State<_DirectionRing> createState() => _DirectionRingState();
@@ -198,6 +197,9 @@ class _DirectionRingState extends State<_DirectionRing>
     duration: const Duration(milliseconds: 4200),
   )..repeat();
 
+  late final Animation<double> _reverse =
+      Tween<double>(begin: 1, end: 0).animate(_c);
+
   @override
   void dispose() {
     _c.dispose();
@@ -208,76 +210,24 @@ class _DirectionRingState extends State<_DirectionRing>
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: RepaintBoundary(
-        child: CustomPaint(
-          painter: _RingPainter(_c, widget.clockwise, widget.color),
-          child: const SizedBox.expand(),
+        child: RotationTransition(
+          turns: widget.clockwise ? _c : _reverse,
+          child: Transform.flip(
+            flipX: !widget.clockwise,
+            child: Image.asset(
+              'assets/images/direction.png',
+              fit: BoxFit.contain,
+              cacheWidth: 512,
+              color: const Color(0xD9FDD835),
+              colorBlendMode: BlendMode.srcIn,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
         ),
       ),
     );
   }
-}
-
-class _RingPainter extends CustomPainter {
-  static const double _sweep = pi * 0.74;
-  static const int _steps = 28;
-
-  final Animation<double> turn;
-  final bool clockwise;
-  final Color color;
-
-  _RingPainter(this.turn, this.clockwise, this.color) : super(repaint: turn);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = (size.height * 0.07).clamp(7.0, 14.0).toDouble();
-    final head = stroke * 1.7;
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final rx = cx - head;
-    final ry = cy - head;
-    if (rx <= 0 || ry <= 0) return;
-    final dir = clockwise ? 1.0 : -1.0;
-    final line = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    final fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    for (var a = 0; a < 2; a++) {
-      final start = dir * turn.value * 2 * pi + a * pi;
-      final path = Path();
-      for (var k = 0; k <= _steps; k++) {
-        final t = start + dir * _sweep * k / _steps;
-        final x = cx + rx * cos(t);
-        final y = cy + ry * sin(t);
-        if (k == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, line);
-      final end = start + dir * _sweep;
-      final tip = Offset(cx + rx * cos(end), cy + ry * sin(end));
-      var tx = -rx * sin(end) * dir;
-      var ty = ry * cos(end) * dir;
-      final len = sqrt(tx * tx + ty * ty);
-      tx /= len;
-      ty /= len;
-      final arrow = Path()
-        ..moveTo(tip.dx + tx * head, tip.dy + ty * head)
-        ..lineTo(tip.dx - ty * head * 0.8, tip.dy + tx * head * 0.8)
-        ..lineTo(tip.dx + ty * head * 0.8, tip.dy - tx * head * 0.8)
-        ..close();
-      canvas.drawPath(arrow, fill);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.clockwise != clockwise || old.color != color;
 }
 
 class _Measure {
@@ -313,6 +263,7 @@ class _TableScreenState extends State<TableScreen> {
   Timer? _lowEnd;
   int _lowSeq = -1;
   final Map<String, int> _holdBot = {};
+  int _holdPile = 0;
   final Set<int> _holdHand = {};
   final Set<String> _instant = {};
   _Rv? _rv;
@@ -679,6 +630,7 @@ class _TableScreenState extends State<TableScreen> {
     _revRun++;
     _holdBot.clear();
     _holdHand.clear();
+    _holdPile = 0;
     _instant.clear();
     _rv = null;
     _revealing = false;
@@ -814,6 +766,7 @@ class _TableScreenState extends State<TableScreen> {
       cards.addAll(g.reveal.take(n));
       _holdBot[victim] = n;
     }
+    _holdPile = cards.length;
     _revealing = true;
     final run = _revRun;
     unawaited(_runReveal(run, victim, cards));
@@ -865,6 +818,7 @@ class _TableScreenState extends State<TableScreen> {
       final id = _rvSeq++;
       Sfx.instance.play('card_draw');
       setState(() {
+        if (_holdPile > 0) _holdPile--;
         _rv = _Rv(
           id: id,
           card: card,
@@ -948,6 +902,7 @@ class _TableScreenState extends State<TableScreen> {
     setState(() {
       _holdBot.remove(victim);
       _holdHand.clear();
+      _holdPile = 0;
       _instant.clear();
       _rv = null;
       _revealing = false;
@@ -1351,14 +1306,11 @@ class _TableScreenState extends State<TableScreen> {
               alignment: Alignment.center,
               children: [
                 Positioned(
-                  left: max(6.0, (w - 290 * csc) / 2),
-                  right: max(6.0, (w - 290 * csc) / 2),
-                  top: -18,
-                  bottom: -18,
-                  child: _DirectionRing(
-                    clockwise: g.dir == 1,
-                    color: colorOf(g.color).withAlpha(0x8C),
-                  ),
+                  left: (w - 300 * csc) / 2,
+                  top: (rowH - 300 * csc) / 2,
+                  width: 300 * csc,
+                  height: 300 * csc,
+                  child: _DirectionRing(clockwise: g.dir == 1),
                 ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1372,7 +1324,7 @@ class _TableScreenState extends State<TableScreen> {
                               key: _pileKey, faceDown: true, width: 78 * csc),
                           const SizedBox(height: 6),
                           Text(
-                            '${g.drawCount}',
+                            '${g.drawCount + _holdPile}',
                             style: const TextStyle(color: Colors.white60),
                           ),
                         ],

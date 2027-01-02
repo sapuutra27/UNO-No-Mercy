@@ -192,6 +192,7 @@ class UnoEngine {
       if (drawPile.isEmpty) break;
       p.hand.add(drawPile.removeLast());
     }
+    _ensureDraw();
   }
 
   int _nextIndex(int from, int steps) {
@@ -412,6 +413,7 @@ class UnoEngine {
       shown.add(c);
       if (c.color == color) break;
     }
+    _ensureDraw();
     revealCards = shown;
     revealTo = me.id;
     events.add({'t': 'roulette', 'pid': pid, 'n': shown.length});
@@ -459,6 +461,7 @@ class UnoEngine {
         break;
       }
     }
+    _ensureDraw();
     events.add({'t': 'draw', 'pid': pid});
     _checkMercy();
     if (winner != null) return null;

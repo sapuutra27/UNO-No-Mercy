@@ -69,6 +69,7 @@ function drawCards(s, player, n) {
     if (s.draw.length === 0) break;
     player.hand.push(s.draw.pop());
   }
+  ensureDraw(s);
 }
 
 function activePlayers(s) {
@@ -339,6 +340,7 @@ function spin(s, pid, color) {
     shown.push(c);
     if (c.color === color) break;
   }
+  ensureDraw(s);
   s.reveal = shown;
   s.revealTo = me.id;
   s.events.push({ t: 'roulette', pid, n: shown.length });
@@ -385,6 +387,7 @@ function draw(s, pid) {
       break;
     }
   }
+  ensureDraw(s);
   s.events.push({ t: 'draw', pid });
   checkMercy(s);
   if (s.winner !== null) return { ok: true };

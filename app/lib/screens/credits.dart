@@ -51,7 +51,7 @@ class CreditsScreen extends StatelessWidget {
                 _row(context, tr('Original game', 'Original game'),
                     tr('Mattel\nUNO and UNO Show \'em No Mercy', 'Mattel\nUNO dan UNO Show \'em No Mercy')),
                 _row(context, 'App Developer', 'TwentySeven'),
-                _row(context, 'Dibuat dengan', tr('Made with', 'Flutter, Node.js, ws')),
+                _row(context, tr('Made with', 'Dibuat dengan'), 'Flutter, Node.js, ws'),
               ],
             ),
           ),
